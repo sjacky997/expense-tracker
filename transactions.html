@@ -69,12 +69,14 @@ select, input[type="text"], input[type="number"], input[type="date"], input[type
   border-radius: 8px; background: var(--surface); font-size: 13px; color: var(--text);
   font-family: inherit;
 }
-select:disabled {
+select:disabled, input:disabled {
   background: var(--surface-2);
   color: var(--muted);
   cursor: not-allowed;
   opacity: .75;
 }
+.field.is-disabled > label { color: var(--muted); }
+.field-hint { font-size: 11px; font-weight: 400; color: var(--muted); margin-left: 2px; }
 textarea { height: auto; padding: 8px 10px; resize: vertical; }
 select:focus, input:focus, textarea:focus { outline: 2px solid var(--primary-soft); border-color: var(--primary); }
 .btn {
@@ -321,12 +323,12 @@ html[data-theme="dark"] {
           <select id="fSubcategory"></select>
         </div>
 
-        <div class="field span-2">
-          <label>商品連結</label>
+        <div class="field span-2" id="fUrlField">
+          <label>商品連結 <span class="field-hint">（網購才適用）</span></label>
           <input type="url" id="fUrl" placeholder="https://...（可選）">
         </div>
-        <div class="field">
-          <label>運費（原幣）</label>
+        <div class="field" id="fShippingField">
+          <label>運費（原幣）<span class="field-hint">（網購才適用）</span></label>
           <input type="number" id="fShipping" step="0.01" min="0" placeholder="0">
         </div>
         <div class="field">
@@ -636,8 +638,9 @@ html[data-theme="dark"] {
     const channel = document.getElementById('fChannel');
     const platform = document.getElementById('fPlatform');
     const offlineOption = platform.querySelector('option[value="offline"]');
+    const isOffline = channel.value === 'offline';
 
-    if (channel.value === 'offline') {
+    if (isOffline) {
       if (offlineOption) offlineOption.disabled = false;
       platform.value = 'offline';
       platform.disabled = true;
@@ -647,6 +650,34 @@ html[data-theme="dark"] {
       platform.title = '';
       if (offlineOption) offlineOption.disabled = true;
       if (platform.value === 'offline') platform.value = 'taobao';
+    }
+
+    // 線下交易沒有「商品連結」與「運費」的概念，直接鎖住並清空
+    syncOnlineOnlyFields(isOffline);
+  }
+
+  // 只屬於網購的欄位：線下時禁用、清空（不會寫進 DB）
+  function syncOnlineOnlyFields(isOffline) {
+    const urlField = document.getElementById('fUrlField');
+    const shippingField = document.getElementById('fShippingField');
+    const url = document.getElementById('fUrl');
+    const shipping = document.getElementById('fShipping');
+
+    [url, shipping].forEach((input) => {
+      input.disabled = isOffline;
+      input.setAttribute('aria-disabled', String(isOffline));
+    });
+    urlField.classList.toggle('is-disabled', isOffline);
+    shippingField.classList.toggle('is-disabled', isOffline);
+
+    if (isOffline) {
+      url.value = '';
+      shipping.value = '';
+      url.placeholder = '線下交易不適用';
+      shipping.placeholder = '線下交易不適用';
+    } else {
+      url.placeholder = 'https://...（可選）';
+      shipping.placeholder = '0';
     }
   }
 
@@ -714,7 +745,6 @@ html[data-theme="dark"] {
     const productUrl = document.getElementById('fUrl').value.trim();
     const shippingMajor = parseFloat(document.getElementById('fShipping').value) || 0;
     const qty = parseInt(document.getElementById('fQty').value, 10) || 1;
-
     if (!date || !storeName || !currency || !category || !isFinite(amountMajor) || amountMajor < 0) {
       toast('請填寫所有必填欄位');
       return;
@@ -730,7 +760,8 @@ html[data-theme="dark"] {
     const unit = minorUnitOf(currency);
 
     const originalMinor = Math.round(amountMajor * unit);
-    const shippingMinor = Math.round(shippingMajor * unit);
+    // 線下交易不記運費與商品連結（欄位已被鎖住，這裡再守一層）
+    const shippingMinor = channel === 'offline' ? 0 : Math.round(shippingMajor * unit);
     const baseMinor = toBaseMinor(originalMinor, currency, rate);
 
     const [y, m] = date.split('-');
@@ -755,7 +786,7 @@ html[data-theme="dark"] {
       base_amount_minor: baseMinor,
       shipping_fee_minor: shippingMinor,
       quantity: qty,
-      product_url: productUrl,
+      product_url: channel === 'offline' ? '' : productUrl,
       note,
       created_at: nowISO(),
       updated_at: nowISO(),

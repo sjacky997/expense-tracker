@@ -47,6 +47,19 @@
 >
 > 執行單元測試：`npm test`（Node 內建 test runner，無需安裝依賴）。
 
+## 交易表單的渠道規則
+
+「渠道」選 **線下** 時，只屬於網購的兩個欄位會被鎖住並清空：
+
+| 欄位 | 線下 | 網購 |
+|---|---|---|
+| 平台 `#fPlatform` | 固定 `offline`、不可選 | 可選各平台（`offline` 選項反灰） |
+| 商品連結 `#fUrl` | `disabled`、清空、提示「線下交易不適用」 | 可填，可留空 |
+| 運費（原幣）`#fShipping` | `disabled`、清空、提示「線下交易不適用」 | 可填，預設 0 |
+
+`handleSubmit()` 另有一層守門：線下時 `shipping_fee_minor` 強制 0、`product_url` 強制空字串，
+所以即使有人用 DevTools 解鎖輸入框，也不會把這兩個值寫進 IndexedDB。
+
 ## Dashboard 年月選擇
 
 Dashboard 的「月／年」兩段切換各自有一份年份清單，規則統一在 `availableYears()`：

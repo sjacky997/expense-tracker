@@ -19,7 +19,7 @@
 'use strict';
 
 /* ---------- 版本與快取名稱 ---------- */
-const VERSION = 'v3';  // v3：Dashboard 自訂月份選擇器（年份 2024 起可直接選）
+const VERSION = 'v4';  // v4：交易表單線下時鎖住「商品連結」「運費」
 const APP_CACHE = `app-shell-${VERSION}`;
 const CDN_CACHE = `cdn-${VERSION}`;
 const OFFLINE_FALLBACK = './index.html';
