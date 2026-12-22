@@ -166,4 +166,4 @@ git branch --show-current   # main 或 master，push 時用同一個名字
 
 ## 授權
 
-個人專案，未指定授權。若之後要公開，建議加上 MIT License。
+本專案採用 [Apache License 2.0](LICENSE)，可自由使用、修改與商用，請保留版權聲明。
