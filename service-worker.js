@@ -19,7 +19,7 @@
 'use strict';
 
 /* ---------- 版本與快取名稱 ---------- */
-const VERSION = 'v1';
+const VERSION = 'v2';  // v2：加入深色模式（assets/js/theme.js）
 const APP_CACHE = `app-shell-${VERSION}`;
 const CDN_CACHE = `cdn-${VERSION}`;
 const OFFLINE_FALLBACK = './index.html';
@@ -42,6 +42,7 @@ const PRECACHE_URLS = [
   './assets/css/layout.css',
   './assets/css/components.css',
   './assets/css/charts.css',
+  './assets/js/theme.js',
   './assets/icons/icon-192.png',
   './assets/icons/icon-512.png',
 ];

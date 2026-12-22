@@ -2,6 +2,7 @@
 <html lang="zh-Hant">
 <head>
 <meta charset="UTF-8">
+<link rel="icon" href="./assets/icons/icon.svg" type="image/svg+xml">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>物價紀錄</title>
 <style>
@@ -17,6 +18,19 @@
   --danger-soft: #fee2e2;
   --radius: 12px;
   --shadow: 0 1px 2px rgba(0,0,0,.04), 0 4px 12px rgba(0,0,0,.04);
+  /* 深色模式延伸色（淺色基準值） */
+  --surface-2: var(--surface-2);
+  --hover: var(--hover);
+  --text-strong: #111827;
+  --primary-strong: #1d4ed8;
+  --danger-strong: #b91c1c;
+  --danger-border: #fecaca;
+  --danger-bg: #fffafa;
+  --toast-bg: #111827;
+  --toast-fg: #ffffff;
+  --chart-grid: #e5e7eb;
+  --chart-tick: #6b7280;
+  color-scheme: light;
 }
 * { box-sizing: border-box; }
 html, body { margin: 0; padding: 0; }
@@ -103,7 +117,7 @@ select:focus, input:focus, textarea:focus { outline: 2px solid var(--primary-sof
 .table-wrap { overflow-x: auto; }
 table { width: 100%; border-collapse: collapse; font-size: 13px; }
 th, td { padding: 8px 10px; text-align: left; border-bottom: 1px solid var(--border); white-space: nowrap; }
-th { font-size: 12px; color: var(--muted); font-weight: 600; background: #fafbfc; }
+th { font-size: 12px; color: var(--muted); font-weight: 600; background: var(--surface-2); }
 td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 tr:last-child td { border-bottom: 0; }
 .spec { color: var(--muted); font-size: 12px; }
@@ -119,12 +133,52 @@ tr:last-child td { border-bottom: 0; }
 /* Toast */
 .toast {
   position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%);
-  background: #111827; color: #fff; padding: 10px 16px; border-radius: 10px;
+  background: var(--toast-bg); color: var(--toast-fg); padding: 10px 16px; border-radius: 10px;
   font-size: 13px; box-shadow: var(--shadow); z-index: 50;
   opacity: 0; pointer-events: none; transition: opacity .2s;
 }
 .toast.show { opacity: 1; }
+
+/* ===== 深色模式：只覆寫變數，元件樣式不必重寫 ===== */
+html[data-theme="dark"] {
+  --bg: #0f1115;
+  --surface: #171a21;
+  --surface-2: #1e222b;
+  --hover: #232833;
+  --border: #2a2f3a;
+  --text: #e6e8ec;
+  --text-strong: #f7f8fa;
+  --muted: #9aa3b2;
+  --primary: #4d8dff;
+  --primary-soft: #1b2a45;
+  --primary-strong: #6ba1ff;
+  --income: #34d399;
+  --income-soft: #123028;
+  --expense: #f87171;
+  --expense-soft: #3a1d20;
+  --net: #60a5fa;
+  --danger: #f87171;
+  --danger-soft: #3a1d20;
+  --danger-strong: #ff9a9a;
+  --danger-border: #5a2a2d;
+  --danger-bg: #241417;
+  --toast-bg: #2b3140;
+  --toast-fg: #f7f8fa;
+  --chart-grid: #2a2f3a;
+  --chart-tick: #9aa3b2;
+  --shadow: 0 1px 2px rgba(0,0,0,.5), 0 4px 16px rgba(0,0,0,.35);
+  color-scheme: dark;
+}
+
+/* 圖示按鈕（深色模式切換） */
+.btn-icon {
+  width: 34px; padding: 0; line-height: 1;
+  font-size: 15px; display: inline-flex;
+  align-items: center; justify-content: center;
+}
+.btn-icon:hover { border-color: var(--primary); }
 </style>
+<script src="./assets/js/theme.js"></script>
 </head>
 <body>
 
@@ -138,6 +192,7 @@ tr:last-child td { border-bottom: 0; }
     <a href="settings.html">設定</a>
   </nav>
   <div class="topbar-right">
+    <button class="btn btn-icon" id="themeToggle" type="button" aria-label="切換深色模式" title="切換深色模式">🌙</button>
     <span class="badge" id="dbStatus">本地 IndexedDB</span>
   </div>
 </header>

@@ -6,6 +6,7 @@
 - 基準幣：**HKD**（金額一律以整數最小單位 `amount_minor` 儲存，避免浮點誤差）
 - 前端：原生 HTML / CSS / JavaScript（ES Module 結構預留）+ Chart.js 4（CDN）
 - 儲存：IndexedDB `expense_tracker_db`（目前版本 **v2**）
+- 主題：淺色 / 深色，預設跟隨系統，可手動切換（存在 `localStorage.expense_tracker_theme`）
 
 ## 目前狀態
 
@@ -19,6 +20,7 @@
 | `prices.html` | 物價觀察錄入（商品 / 規格 / 店 / 國家） | ✅ 可用 |
 | `compare.html` | 價格比較：店與店、國與國、時期與時期 | ✅ 可用 |
 | `settings.html` | 顯示幣、匯率表、JSON / CSV 匯出、JSON 匯入、清空、DB 資訊 | ✅ 可用 |
+| 全站 | 深色模式：右上角 🌙 / ☀️ 切換，跟隨系統或記住選擇；圖表配色同步 | ✅ 可用 |
 
 ### 模組化進度（`src/`）
 
@@ -45,6 +47,25 @@
 >
 > 執行單元測試：`npm test`（Node 內建 test runner，無需安裝依賴）。
 
+## 深色模式
+
+五個頁面共用一支 `assets/js/theme.js`，在 `<head>` 內以阻塞式載入，
+所以 `<html data-theme>` 會在第一次繪製前就設好，不會有白閃。
+
+- 切換：右上角 `🌙 / ☀️` 按鈕（`#themeToggle`）
+- 偏好：`localStorage['expense_tracker_theme']`，值為 `light` / `dark` / `auto`
+- 未設定時走 `auto`，跟隨 `prefers-color-scheme`，系統換主題會即時跟著換
+- 色票全部是 CSS 變數，深色只覆寫變數（`html[data-theme="dark"] { ... }`），元件樣式不用重寫
+- 圖表：`AppTheme.palette()` 讀 CSS 變數給 Chart.js，切換時用同一份資料原地重繪（不重讀 DB）
+
+要在新頁面接上，只要三件事：
+
+```html
+<script src="./assets/js/theme.js"></script>   <!-- head 內 -->
+<button class="btn btn-icon" id="themeToggle" type="button" aria-label="切換深色模式">🌙</button>
+<script>AppTheme.onChange(() => redraw());</script>  <!-- 有圖表才需要 -->
+```
+
 ## 本機啟動
 
 **不要用 `file://` 雙擊開啟**：Service Worker 與 `fetch()` 都需要 http/https。
@@ -70,6 +91,7 @@ expense-tracker/
 ├── service-worker.js          # 離線快取
 ├── assets/
 │   ├── css/                   # base / layout / components / charts
+│   ├── js/theme.js            # 深色模式（light / dark / auto）
 │   └── icons/icon.svg
 ├── src/
 │   ├── main.js
@@ -166,4 +188,4 @@ git branch --show-current   # main 或 master，push 時用同一個名字
 
 ## 授權
 
-本專案採用 [Apache License 2.0](LICENSE)，可自由使用、修改與商用，請保留版權聲明。
+個人專案，未指定授權。若之後要公開，建議加上 MIT License。
