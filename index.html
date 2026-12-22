@@ -581,11 +581,20 @@ html[data-theme="dark"] {
   // ---------- 控制項 ----------
   function rebuildYearOptions() {
     const yearPicker = document.getElementById('yearPicker');
-    const years = new Set([String(new Date().getFullYear())]);
+    const currentYear = String(new Date().getFullYear());
+    const FIRST_YEAR = 2024;   // 年份選單最早已提供 2024
+    const FUTURE_SPAN = 5;     // 之後再多給 5 年（2026 → 2031）
+
+    const years = new Set();
+    for (let y = FIRST_YEAR; y <= Number(currentYear) + FUTURE_SPAN; y += 1) years.add(String(y));
+    // 有資料的年份一律保留（含 2024 之前、或比 FUTURE_SPAN 更遠的年份）
     state.transactions.forEach(t => { if (t.year_key) years.add(String(t.year_key)); });
-    const sorted = Array.from(years).sort().reverse();
+
+    const sorted = Array.from(years).sort((a, b) => Number(b) - Number(a));
     yearPicker.innerHTML = sorted.map(y => `<option value="${y}">${y} 年</option>`).join('');
-    if (!sorted.includes(state.year)) state.year = sorted[0];
+    if (!sorted.includes(state.year)) {
+      state.year = sorted.includes(currentYear) ? currentYear : sorted[0];
+    }
     yearPicker.value = state.year;
   }
 
