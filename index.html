@@ -21,8 +21,8 @@
   --radius: 12px;
   --shadow: 0 1px 2px rgba(0,0,0,.04), 0 4px 12px rgba(0,0,0,.04);
   /* 深色模式延伸色（淺色基準值） */
-  --surface-2: var(--surface-2);
-  --hover: var(--hover);
+  --surface-2: #f3f4f6;
+  --hover: #f3f4f6;
   --text-strong: #111827;
   --primary-strong: #1d4ed8;
   --danger-strong: #b91c1c;
@@ -186,6 +186,58 @@ html[data-theme="dark"] {
   align-items: center; justify-content: center;
 }
 .btn-icon:hover { border-color: var(--primary); }
+
+/* ===== 月份選擇器（自訂面板：年份下拉直接列出 2024 起的年份） ===== */
+.month-picker { position: relative; }
+.month-trigger {
+  display: inline-flex; align-items: center; gap: 8px;
+  height: 34px; padding: 0 10px; border: 1px solid var(--border);
+  border-radius: 8px; background: var(--surface); color: var(--text);
+  font-size: 13px; font-family: inherit; cursor: pointer;
+}
+.month-trigger:hover, .month-trigger[aria-expanded="true"] {
+  border-color: var(--primary); color: var(--primary);
+}
+.month-trigger svg { opacity: .65; flex: 0 0 auto; }
+.month-panel {
+  position: absolute; top: calc(100% + 8px); right: 0; z-index: 60;
+  width: min(268px, calc(100vw - 40px)); padding: 10px; border-radius: 12px;
+  background: var(--surface); border: 1px solid var(--border);
+  box-shadow: var(--shadow);
+}
+.month-panel[hidden] { display: none; }
+.month-panel-head { display: flex; align-items: center; gap: 6px; margin-bottom: 8px; }
+.month-panel-head select { flex: 1; height: 30px; }
+.year-step {
+  width: 30px; height: 30px; flex: 0 0 auto; border-radius: 8px;
+  border: 1px solid var(--border); background: var(--surface);
+  color: var(--text); cursor: pointer; font-size: 15px; line-height: 1;
+  display: inline-flex; align-items: center; justify-content: center;
+}
+.year-step:hover { border-color: var(--primary); color: var(--primary); }
+.month-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.month-cell {
+  position: relative; height: 34px; border: 1px solid transparent; border-radius: 8px;
+  background: transparent; color: var(--text); font-size: 13px;
+  font-family: inherit; cursor: pointer;
+}
+.month-cell:hover { background: var(--hover); }
+.month-cell.has-data::after {
+  content: ""; position: absolute; bottom: 4px; left: 50%;
+  transform: translateX(-50%); width: 4px; height: 4px;
+  border-radius: 50%; background: var(--muted);
+}
+.month-cell.active { background: var(--primary); color: #fff; font-weight: 600; }
+.month-cell.active::after { background: #fff; }
+.month-panel-foot {
+  display: flex; justify-content: flex-end; margin-top: 8px;
+  border-top: 1px solid var(--border); padding-top: 8px;
+}
+.month-link {
+  border: 0; background: transparent; color: var(--primary);
+  font-size: 13px; font-family: inherit; cursor: pointer; padding: 2px;
+}
+.month-link:hover { text-decoration: underline; }
 </style>
 <script src="./assets/js/theme.js"></script>
 </head>
@@ -214,7 +266,28 @@ html[data-theme="dark"] {
         <button data-view="month" class="active">月</button>
         <button data-view="year">年</button>
       </div>
-      <input type="month" id="monthPicker" />
+      <div class="month-picker" id="monthPicker">
+        <button type="button" class="month-trigger" id="monthTrigger"
+                aria-haspopup="dialog" aria-expanded="false">
+          <span id="monthLabel">2026年12月</span>
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none"
+               stroke="currentColor" stroke-width="2" stroke-linecap="round">
+            <rect x="3" y="5" width="18" height="16" rx="2"></rect>
+            <path d="M8 3v4M16 3v4M3 11h18"></path>
+          </svg>
+        </button>
+        <div class="month-panel" id="monthPanel" role="dialog" aria-label="選擇年月" hidden>
+          <div class="month-panel-head">
+            <button type="button" class="year-step" id="monthPrevYear" aria-label="上一年">‹</button>
+            <select id="monthYearSelect" aria-label="選擇年份"></select>
+            <button type="button" class="year-step" id="monthNextYear" aria-label="下一年">›</button>
+          </div>
+          <div class="month-grid" id="monthGrid"></div>
+          <div class="month-panel-foot">
+            <button type="button" class="month-link" id="monthThisBtn">本月</button>
+          </div>
+        </div>
+      </div>
       <select id="yearPicker" style="display:none;"></select>
       <select id="displayCurrency">
         <option value="HKD">HKD</option>
@@ -579,34 +652,119 @@ html[data-theme="dark"] {
   }
 
   // ---------- 控制項 ----------
+  const YEAR_FIRST = 2024;        // 年份清單最早已提供 2024
+  const YEAR_FUTURE_SPAN = 5;     // 之後再多給 5 年（2026 → 2031）
+
+  // 年份清單：2024 ~（今年 + 5），再加上任何有資料的年份（含更早或更遠）
+  function availableYears() {
+    const currentYear = new Date().getFullYear();
+    const years = new Set();
+    for (let y = YEAR_FIRST; y <= currentYear + YEAR_FUTURE_SPAN; y += 1) years.add(String(y));
+    state.transactions.forEach(t => { if (t.year_key) years.add(String(t.year_key)); });
+    return Array.from(years).sort((a, b) => Number(b) - Number(a));
+  }
+
   function rebuildYearOptions() {
     const yearPicker = document.getElementById('yearPicker');
-    const currentYear = String(new Date().getFullYear());
-    const FIRST_YEAR = 2024;   // 年份選單最早已提供 2024
-    const FUTURE_SPAN = 5;     // 之後再多給 5 年（2026 → 2031）
-
-    const years = new Set();
-    for (let y = FIRST_YEAR; y <= Number(currentYear) + FUTURE_SPAN; y += 1) years.add(String(y));
-    // 有資料的年份一律保留（含 2024 之前、或比 FUTURE_SPAN 更遠的年份）
-    state.transactions.forEach(t => { if (t.year_key) years.add(String(t.year_key)); });
-
-    const sorted = Array.from(years).sort((a, b) => Number(b) - Number(a));
+    const sorted = availableYears();
     yearPicker.innerHTML = sorted.map(y => `<option value="${y}">${y} 年</option>`).join('');
-    if (!sorted.includes(state.year)) {
-      state.year = sorted.includes(currentYear) ? currentYear : sorted[0];
-    }
+    if (!sorted.includes(state.year)) state.year = sorted[0];
     yearPicker.value = state.year;
   }
 
+  // ---------- 月份選擇器（自訂面板，取代原生 <input type="month">） ----------
+  function monthKeyOf(year, month) {
+    return `${year}-${String(month).padStart(2, '0')}`;
+  }
+
+  function monthLabelOf(monthKey) {
+    return `${monthKey.slice(0, 4)}年${Number(monthKey.slice(5, 7))}月`;
+  }
+
+  function initMonthPicker() {
+    const wrap = document.getElementById('monthPicker');
+    const trigger = document.getElementById('monthTrigger');
+    const label = document.getElementById('monthLabel');
+    const panel = document.getElementById('monthPanel');
+    const yearSelect = document.getElementById('monthYearSelect');
+    const grid = document.getElementById('monthGrid');
+    const prevBtn = document.getElementById('monthPrevYear');
+    const nextBtn = document.getElementById('monthNextYear');
+    let pickerYear = Number(state.month.slice(0, 4));
+
+    function panelYears() {
+      const years = availableYears();
+      // 用 ‹ › 走到清單外的年份時，也讓它留在下拉裡
+      if (!years.includes(String(pickerYear))) years.push(String(pickerYear));
+      return years.sort((a, b) => Number(b) - Number(a));
+    }
+
+    function renderGrid() {
+      const years = panelYears();
+      yearSelect.innerHTML = years
+        .map(y => `<option value="${y}"${Number(y) === pickerYear ? ' selected' : ''}>${y} 年</option>`)
+        .join('');
+      grid.innerHTML = Array.from({ length: 12 }, (_, i) => {
+        const key = monthKeyOf(pickerYear, i + 1);
+        const cls = ['month-cell'];
+        if (key === state.month) cls.push('active');
+        if (state.transactions.some(t => t.month_key === key && !t.deleted_at)) cls.push('has-data');
+        return `<button type="button" class="${cls.join(' ')}" data-month="${key}">${i + 1}月</button>`;
+      }).join('');
+    }
+
+    function syncLabel() { label.textContent = monthLabelOf(state.month); }
+    function open() {
+      pickerYear = Number(state.month.slice(0, 4));
+      renderGrid();
+      panel.hidden = false;
+      trigger.setAttribute('aria-expanded', 'true');
+    }
+    function close() {
+      panel.hidden = true;
+      trigger.setAttribute('aria-expanded', 'false');
+    }
+
+    function applyMonth(monthKey) {
+      state.month = monthKey;
+      state.year = monthKey.slice(0, 4);
+      rebuildYearOptions();
+      syncLabel();
+      close();
+      render();
+    }
+
+    trigger.addEventListener('click', () => { panel.hidden ? open() : close(); });
+    yearSelect.addEventListener('change', () => { pickerYear = Number(yearSelect.value); renderGrid(); });
+    prevBtn.addEventListener('click', () => { pickerYear -= 1; renderGrid(); });
+    nextBtn.addEventListener('click', () => { pickerYear += 1; renderGrid(); });
+    grid.addEventListener('click', (e) => {
+      const btn = e.target.closest('button[data-month]');
+      if (!btn) return;
+      applyMonth(btn.dataset.month);
+    });
+    document.getElementById('monthThisBtn').addEventListener('click', () => {
+      applyMonth(currentMonthKey());
+    });
+    document.addEventListener('click', (e) => {
+      if (!wrap.contains(e.target)) close();
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') close();
+    });
+
+    syncLabel();
+  }
+
   function setupControls() {
-    const monthPicker = document.getElementById('monthPicker');
     const yearPicker = document.getElementById('yearPicker');
     const viewSeg = document.getElementById('viewSeg');
     const displayCurrency = document.getElementById('displayCurrency');
+    const monthWrap = document.getElementById('monthPicker');
 
-    monthPicker.value = state.month;
     displayCurrency.value = state.displayCurrency;
     rebuildYearOptions();
+    initMonthPicker();
 
     viewSeg.addEventListener('click', (e) => {
       const btn = e.target.closest('button[data-view]');
@@ -614,14 +772,8 @@ html[data-theme="dark"] {
       state.view = btn.dataset.view;
       viewSeg.querySelectorAll('button').forEach(b => b.classList.toggle('active', b === btn));
       const isMonth = state.view === 'month';
-      monthPicker.style.display = isMonth ? '' : 'none';
+      monthWrap.style.display = isMonth ? '' : 'none';
       yearPicker.style.display = isMonth ? 'none' : '';
-      render();
-    });
-
-    monthPicker.addEventListener('change', () => {
-      if (!monthPicker.value) return;
-      state.month = monthPicker.value;
       render();
     });
 
@@ -719,8 +871,8 @@ html[data-theme="dark"] {
 
   // ---------- 初始化 ----------
   async function init() {
-    document.getElementById('monthPicker').value = state.month;
     document.getElementById('displayCurrency').value = state.displayCurrency;
+    document.getElementById('monthLabel').textContent = monthLabelOf(state.month);
 
     document.getElementById('loadSampleBtn').addEventListener('click', async () => {
       try {

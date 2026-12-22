@@ -19,7 +19,7 @@
 'use strict';
 
 /* ---------- 版本與快取名稱 ---------- */
-const VERSION = 'v2';  // v2：加入深色模式（assets/js/theme.js）
+const VERSION = 'v3';  // v3：Dashboard 自訂月份選擇器（年份 2024 起可直接選）
 const APP_CACHE = `app-shell-${VERSION}`;
 const CDN_CACHE = `cdn-${VERSION}`;
 const OFFLINE_FALLBACK = './index.html';
