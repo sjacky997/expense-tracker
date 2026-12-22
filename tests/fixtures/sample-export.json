@@ -1,0 +1,150 @@
+{
+  "schema_version": 1,
+  "exported_at": "2026-12-22T10:00:00Z",
+  "app_version": "0.1.0",
+  "base_currency": "HKD",
+  "data": {
+    "settings": [
+      { "key": "base_currency", "value": "HKD" },
+      { "key": "display_currency", "value": "HKD" },
+      { "key": "exchange_rates", "value": { "HKD": 1, "CNY": 1.08, "JPY": 0.052, "USD": 7.8 } }
+    ],
+    "countries": [
+      { "code": "HK", "name": "香港" },
+      { "code": "CN", "name": "中國內地" },
+      { "code": "JP", "name": "日本" }
+    ],
+    "stores": [
+      { "id": "3f1c9a52-1d1e-4a63-9f21-0e0e1a1b2c01", "name": "惠康", "country_code": "HK", "created_at": "2026-12-01T09:00:00Z", "updated_at": "2026-12-01T09:00:00Z" },
+      { "id": "3f1c9a52-1d1e-4a63-9f21-0e0e1a1b2c02", "name": "盒馬", "country_code": "CN", "created_at": "2026-12-01T09:00:00Z", "updated_at": "2026-12-01T09:00:00Z" },
+      { "id": "3f1c9a52-1d1e-4a63-9f21-0e0e1a1b2c03", "name": "大國藥妝", "country_code": "JP", "created_at": "2026-12-01T09:00:00Z", "updated_at": "2026-12-01T09:00:00Z" }
+    ],
+    "products": [
+      { "id": "8a7b6c5d-1111-4222-8333-444455556601", "name": "牛奶", "spec": "1L", "unit": "盒", "category": "食品", "created_at": "2026-12-01T09:00:00Z", "updated_at": "2026-12-01T09:00:00Z" },
+      { "id": "8a7b6c5d-1111-4222-8333-444455556602", "name": "維他命C", "spec": "60片", "unit": "瓶", "category": "保健品", "created_at": "2026-12-01T09:00:00Z", "updated_at": "2026-12-01T09:00:00Z" }
+    ],
+    "exchange_rates": [
+      { "base_currency": "HKD", "quote_currency": "HKD", "rate": 1, "date": "2026-12-01", "source": "manual" },
+      { "base_currency": "HKD", "quote_currency": "CNY", "rate": 1.08, "date": "2026-12-01", "source": "manual" },
+      { "base_currency": "HKD", "quote_currency": "JPY", "rate": 0.052, "date": "2026-12-01", "source": "manual" }
+    ],
+    "transactions": [
+      {
+        "id": "c1a2b3d4-0001-4e5f-8a9b-112233445501",
+        "date": "2026-12-01",
+        "month_key": "2026-12",
+        "year_key": "2026",
+        "type": "expense",
+        "category": "餐飲",
+        "subcategory": "買菜",
+        "channel": "offline",
+        "platform": "offline",
+        "store_name": "惠康",
+        "product_name": "牛奶",
+        "original_currency": "HKD",
+        "original_amount_minor": 2800,
+        "exchange_rate": 1,
+        "exchange_rate_date": "2026-12-01",
+        "shipping_minor": 0,
+        "base_currency": "HKD",
+        "base_amount_minor": 2800,
+        "note": "",
+        "created_at": "2026-12-01T12:00:00Z",
+        "updated_at": "2026-12-01T12:00:00Z",
+        "deleted_at": null
+      },
+      {
+        "id": "c1a2b3d4-0002-4e5f-8a9b-112233445502",
+        "date": "2026-12-03",
+        "month_key": "2026-12",
+        "year_key": "2026",
+        "type": "expense",
+        "category": "購物",
+        "subcategory": "數碼",
+        "channel": "online",
+        "platform": "taobao",
+        "store_name": "XX旗艦店",
+        "product_name": "藍牙耳機",
+        "original_currency": "CNY",
+        "original_amount_minor": 19900,
+        "exchange_rate": 1.08,
+        "exchange_rate_date": "2026-12-03",
+        "shipping_minor": 0,
+        "base_currency": "HKD",
+        "base_amount_minor": 21492,
+        "note": "出差前買",
+        "created_at": "2026-12-03T15:30:00Z",
+        "updated_at": "2026-12-03T15:30:00Z",
+        "deleted_at": null
+      },
+      {
+        "id": "c1a2b3d4-0003-4e5f-8a9b-112233445503",
+        "date": "2026-12-10",
+        "month_key": "2026-12",
+        "year_key": "2026",
+        "type": "income",
+        "category": "薪資",
+        "subcategory": "月薪",
+        "channel": "offline",
+        "platform": "offline",
+        "store_name": "公司",
+        "product_name": "薪水",
+        "original_currency": "HKD",
+        "original_amount_minor": 3000000,
+        "exchange_rate": 1,
+        "exchange_rate_date": "2026-12-10",
+        "shipping_minor": 0,
+        "base_currency": "HKD",
+        "base_amount_minor": 3000000,
+        "note": "12月",
+        "created_at": "2026-12-10T09:00:00Z",
+        "updated_at": "2026-12-10T09:00:00Z",
+        "deleted_at": null
+      }
+    ],
+    "price_observations": [
+      {
+        "id": "d1e2f3a4-0001-4b5c-9d7e-556677889901",
+        "date": "2026-12-01",
+        "month_key": "2026-12",
+        "year_key": "2026",
+        "product_id": "8a7b6c5d-1111-4222-8333-444455556601",
+        "product_name": "牛奶",
+        "product_spec": "1L",
+        "product_unit": "盒",
+        "store_id": "3f1c9a52-1d1e-4a63-9f21-0e0e1a1b2c01",
+        "store_name": "惠康",
+        "country_code": "HK",
+        "original_currency": "HKD",
+        "original_price_minor": 2800,
+        "base_price_minor": 2800,
+        "unit_price_minor": 2800,
+        "note": "",
+        "created_at": "2026-12-01T12:10:00Z",
+        "updated_at": "2026-12-01T12:10:00Z",
+        "deleted_at": null
+      },
+      {
+        "id": "d1e2f3a4-0002-4b5c-9d7e-556677889902",
+        "date": "2026-12-05",
+        "month_key": "2026-12",
+        "year_key": "2026",
+        "product_id": "8a7b6c5d-1111-4222-8333-444455556601",
+        "product_name": "牛奶",
+        "product_spec": "1L",
+        "product_unit": "盒",
+        "store_id": "3f1c9a52-1d1e-4a63-9f21-0e0e1a1b2c02",
+        "store_name": "盒馬",
+        "country_code": "CN",
+        "original_currency": "CNY",
+        "original_price_minor": 1290,
+        "base_price_minor": 1393,
+        "unit_price_minor": 1393,
+        "note": "會員價",
+        "created_at": "2026-12-05T18:00:00Z",
+        "updated_at": "2026-12-05T18:00:00Z",
+        "deleted_at": null
+      }
+    ]
+  }
+}

@@ -1,0 +1,701 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>設定與備份</title>
+<style>
+:root {
+  --bg: #f6f7f9;
+  --surface: #ffffff;
+  --border: #e3e6ea;
+  --text: #1f2328;
+  --muted: #6b7280;
+  --primary: #2563eb;
+  --primary-soft: #e8f0fe;
+  --income: #16a34a;
+  --danger: #dc2626;
+  --danger-soft: #fee2e2;
+  --radius: 12px;
+  --shadow: 0 1px 2px rgba(0,0,0,.04), 0 4px 12px rgba(0,0,0,.04);
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; }
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang HK", "PingFang TC", "Microsoft JhengHei", sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  font-size: 14px;
+  line-height: 1.5;
+}
+a { color: inherit; text-decoration: none; }
+
+/* Topbar */
+.topbar {
+  position: sticky; top: 0; z-index: 10;
+  display: flex; align-items: center; gap: 16px;
+  padding: 0 20px; height: 56px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+}
+.brand { font-weight: 700; font-size: 15px; letter-spacing: .2px; }
+.nav { display: flex; gap: 4px; margin-left: 8px; }
+.nav a { padding: 6px 10px; border-radius: 8px; color: var(--muted); font-weight: 500; }
+.nav a:hover { background: var(--primary-soft); color: var(--primary); }
+.nav a.active { background: var(--primary-soft); color: var(--primary); }
+.topbar-right { margin-left: auto; display: flex; align-items: center; gap: 10px; }
+
+/* Layout */
+.container { max-width: 1120px; margin: 0 auto; padding: 20px; }
+.page-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
+.page-head h1 { font-size: 20px; margin: 0; }
+.badge {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 3px 8px; border-radius: 999px;
+  background: var(--primary-soft); color: var(--primary);
+  font-size: 12px; font-weight: 500;
+}
+
+/* Cards */
+.card {
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: var(--radius); box-shadow: var(--shadow);
+  padding: 16px 18px 18px; margin-bottom: 16px;
+}
+.card h2 { font-size: 15px; margin: 0 0 4px; }
+.card .sub { font-size: 12px; color: var(--muted); margin: 0 0 14px; }
+.card .sub code {
+  background: #f3f4f6; padding: 1px 5px; border-radius: 4px;
+  font-size: 11px; color: #374151;
+}
+
+/* Form controls */
+select, input[type="text"], input[type="number"] {
+  height: 34px; padding: 0 10px; border: 1px solid var(--border);
+  border-radius: 8px; background: var(--surface); font-size: 13px; color: var(--text);
+  font-family: inherit;
+}
+select:focus, input:focus { outline: 2px solid var(--primary-soft); border-color: var(--primary); }
+input[type="number"] { text-align: right; font-variant-numeric: tabular-nums; }
+input:disabled, select:disabled { background: #f3f4f6; color: var(--muted); cursor: not-allowed; }
+
+.btn {
+  height: 34px; padding: 0 12px; border: 1px solid var(--border);
+  border-radius: 8px; background: var(--surface); cursor: pointer;
+  font-size: 13px; font-weight: 500; color: var(--text); font-family: inherit;
+}
+.btn:hover { border-color: var(--primary); color: var(--primary); }
+.btn-primary { background: var(--primary); color: #fff; border-color: var(--primary); }
+.btn-primary:hover { background: #1d4ed8; color: #fff; }
+.btn-danger { background: var(--danger); color: #fff; border-color: var(--danger); }
+.btn-danger:hover { background: #b91c1c; color: #fff; }
+.btn-sm { height: 28px; padding: 0 10px; font-size: 12px; }
+.btn:disabled { opacity: .55; cursor: not-allowed; }
+
+.form-grid {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 16px;
+}
+.field { display: flex; flex-direction: column; gap: 6px; }
+.field label { font-size: 12px; color: var(--muted); font-weight: 500; }
+.form-actions {
+  display: flex; gap: 8px; justify-content: flex-end;
+  margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--border);
+}
+.form-actions.plain {
+  justify-content: flex-start; border-top: 0; padding-top: 0; margin-top: 0;
+  flex-wrap: wrap;
+}
+
+/* Table */
+.table-wrap { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-size: 13px; }
+th, td { padding: 8px 10px; border-bottom: 1px solid var(--border); text-align: left; white-space: nowrap; }
+th { font-size: 12px; color: var(--muted); font-weight: 600; background: #fafbfc; }
+tbody tr:hover { background: #fafbfc; }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+.rate-input { width: 120px; }
+
+/* Danger zone */
+.card.danger-zone { border-color: #fecaca; background: #fffafa; }
+.card.danger-zone h2 { color: var(--danger); }
+
+/* Info list */
+.kv { display: grid; grid-template-columns: 180px minmax(0, 1fr); gap: 8px 16px; font-size: 13px; margin: 0; }
+.kv dt { color: var(--muted); }
+.kv dd { margin: 0; font-variant-numeric: tabular-nums; }
+
+/* Toast */
+.toast {
+  position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%);
+  background: #111827; color: #fff; padding: 10px 16px; border-radius: 10px;
+  font-size: 13px; box-shadow: var(--shadow); z-index: 50;
+  opacity: 0; pointer-events: none; transition: opacity .2s;
+}
+.toast.show { opacity: 1; }
+.toast.error { background: var(--danger); }
+
+@media (max-width: 720px) {
+  .form-grid { grid-template-columns: 1fr; }
+  .kv { grid-template-columns: 1fr; }
+  .kv dt { font-weight: 600; color: var(--text); }
+}
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">記帳本</div>
+  <nav class="nav">
+    <a href="index.html">Dashboard</a>
+    <a href="transactions.html">交易</a>
+    <a href="prices.html">物價</a>
+    <a href="compare.html">比較</a>
+    <a href="settings.html" class="active">設定</a>
+  </nav>
+  <div class="topbar-right">
+    <span class="badge" id="dbStatus">本地 IndexedDB</span>
+  </div>
+</header>
+
+<main class="container">
+  <div class="page-head">
+    <h1>設定與備份</h1>
+  </div>
+
+  <!-- 1. 幣別 -->
+  <div class="card">
+    <h2>幣別設定</h2>
+    <p class="sub">
+      所有金額以 <code>base_currency</code>（HKD 分）儲存；顯示幣只影響畫面顯示，不會改寫原始資料。
+    </p>
+    <div class="form-grid">
+      <div class="field">
+        <label>基準幣（固定）</label>
+        <select id="baseCurrency" disabled>
+          <option value="HKD">HKD - 港幣</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>顯示幣</label>
+        <select id="displayCurrency"></select>
+      </div>
+    </div>
+    <div class="form-actions">
+      <button class="btn" id="resetDisplayBtn">還原為 HKD</button>
+      <button class="btn btn-primary" id="saveDisplayBtn">儲存顯示幣</button>
+    </div>
+  </div>
+
+  <!-- 2. 匯率表 -->
+  <div class="card">
+    <h2>匯率表</h2>
+    <p class="sub">
+      定義「1 單位外幣 = 多少 HKD」，存於 <code>localStorage.exchange_rates</code>。
+      目前各頁面仍使用內建的 <code>RATE_TO_HKD</code>；改為統一讀本表是下一步重構項目。
+    </p>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>幣別</th>
+            <th>名稱</th>
+            <th class="num">1 單位 = ? HKD</th>
+          </tr>
+        </thead>
+        <tbody id="rateTbody"></tbody>
+      </table>
+    </div>
+    <div class="form-actions">
+      <button class="btn" id="resetRatesBtn">還原預設匯率</button>
+      <button class="btn btn-primary" id="saveRatesBtn">儲存匯率表</button>
+    </div>
+  </div>
+
+  <!-- 3. 匯出 / 匯入 -->
+  <div class="card">
+    <h2>資料匯出與匯入</h2>
+    <p class="sub">
+      匯出檔是「方案一 → 方案二/三」的遷移契約：保留所有原始紀錄與關聯 ID，
+      含 <code>schema_version</code>、<code>exported_at</code>、<code>data.*</code> 各集合。
+    </p>
+    <div class="form-actions plain">
+      <button class="btn btn-primary" id="exportJsonBtn">匯出完整 JSON</button>
+      <button class="btn" id="exportCsvBtn">匯出交易 CSV</button>
+      <label class="btn" for="importFile" style="display:inline-flex;align-items:center;">匯入 JSON</label>
+      <input type="file" id="importFile" accept="application/json,.json" hidden>
+      <button class="btn btn-danger" id="clearAllBtn" style="margin-left:auto;">清空所有資料</button>
+    </div>
+    <p class="sub" id="lastExportInfo" style="margin:12px 0 0;"></p>
+  </div>
+
+  <!-- 4. 資料庫資訊 -->
+  <div class="card">
+    <h2>資料庫資訊</h2>
+    <p class="sub">筆數以 IndexedDB 為準；刪除的紀錄是軟刪除（<code>deleted_at</code> 非 null）。</p>
+    <dl class="kv" id="dbInfo">
+      <dt>資料庫名稱</dt><dd id="infoDbName">—</dd>
+      <dt>資料庫版本</dt><dd id="infoDbVersion">—</dd>
+      <dt>transactions</dt><dd id="infoTx">—</dd>
+      <dt>price_observations</dt><dd id="infoPrice">—</dd>
+      <dt>products</dt><dd id="infoProduct">—</dd>
+      <dt>stores</dt><dd id="infoStore">—</dd>
+      <dt>顯示幣</dt><dd id="infoDisplay">—</dd>
+    </dl>
+    <div class="form-actions">
+      <button class="btn btn-sm" id="refreshInfoBtn">重新整理</button>
+    </div>
+  </div>
+</main>
+
+<div class="toast" id="toast"></div>
+
+<script>
+/* =========================================================
+ * settings.html — 設定、匯率、備份（方案一）
+ * ---------------------------------------------------------
+ * localStorage：
+ *   display_currency : 顯示幣，例如 "HKD"
+ *   base_currency    : 基準幣，固定 "HKD"
+ *   exchange_rates   : JSON，例如 {"HKD":1,"CNY":1.08,...}
+ *   last_export_at   : 上次匯出時間（僅供顯示）
+ *
+ * IndexedDB：expense_tracker_db，DB_VERSION = 2
+ *   transactions / price_observations / products / stores
+ *
+ * 本頁版本：原對話中的程式碼在「CURRENCIES 陣列」處被截斷，
+ *           此版為完整重寫，功能與其他頁面一致（DB v2、軟刪除、
+ *           匯出契約 schema_version = 1）。
+ * ========================================================= */
+(() => {
+  'use strict';
+
+  const DB_NAME = 'expense_tracker_db';
+  const DB_VERSION = 2;
+  const STORES = ['transactions', 'price_observations', 'products', 'stores'];
+  const APP_VERSION = '0.1.0';
+  const SCHEMA_VERSION = 1;
+
+  const LS_KEYS = {
+    displayCurrency: 'display_currency',
+    baseCurrency: 'base_currency',
+    exchangeRates: 'exchange_rates',
+    lastExportAt: 'last_export_at',
+  };
+
+  const CURRENCIES = [
+    { code: 'HKD', name: '港幣', symbol: 'HK$', minor: 100 },
+    { code: 'CNY', name: '人民幣', symbol: '¥', minor: 100 },
+    { code: 'JPY', name: '日圓', symbol: '¥', minor: 1 },
+    { code: 'USD', name: '美元', symbol: '$', minor: 100 },
+    { code: 'TWD', name: '新台幣', symbol: 'NT$', minor: 100 },
+    { code: 'KRW', name: '韓元', symbol: '₩', minor: 1 },
+    { code: 'SGD', name: '新加坡元', symbol: 'S$', minor: 100 },
+    { code: 'GBP', name: '英鎊', symbol: '£', minor: 100 },
+    { code: 'EUR', name: '歐元', symbol: '€', minor: 100 },
+    { code: 'THB', name: '泰銖', symbol: '฿', minor: 100 },
+    { code: 'MYR', name: '馬來西亞令吉', symbol: 'RM', minor: 100 },
+    { code: 'AUD', name: '澳元', symbol: 'A$', minor: 100 },
+    { code: 'CAD', name: '加元', symbol: 'C$', minor: 100 },
+  ];
+
+  const DEFAULT_RATES = {
+    HKD: 1, CNY: 1.08, JPY: 0.052, USD: 7.8, TWD: 0.24,
+    KRW: 0.0058, SGD: 5.8, GBP: 9.9, EUR: 8.4, THB: 0.22,
+    MYR: 1.7, AUD: 5.1, CAD: 5.7,
+  };
+
+  const state = {
+    displayCurrency: 'HKD',
+    rates: {},
+  };
+
+  // ---------- 工具 ----------
+  function toast(msg, isError) {
+    const el = document.getElementById('toast');
+    el.textContent = msg;
+    el.className = 'toast show' + (isError ? ' error' : '');
+    clearTimeout(toast._t);
+    toast._t = setTimeout(() => { el.className = 'toast'; }, 2800);
+  }
+
+  function currencyName(code) {
+    const c = CURRENCIES.find(x => x.code === code);
+    return c ? c.name : code;
+  }
+
+  function readJSON(key, fallback) {
+    try {
+      const raw = localStorage.getItem(key);
+      return raw ? JSON.parse(raw) : fallback;
+    } catch {
+      return fallback;
+    }
+  }
+
+  function nowISO() { return new Date().toISOString(); }
+
+  function stamp() {
+    const d = new Date();
+    const p = n => String(n).padStart(2, '0');
+    return `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}`;
+  }
+
+  // ---------- IndexedDB ----------
+  function createStoreIfMissing(db, name, keyPath, indexes) {
+    if (db.objectStoreNames.contains(name)) return;
+    const store = db.createObjectStore(name, { keyPath });
+    (indexes || []).forEach(idx => store.createIndex(idx, idx, { unique: false }));
+  }
+
+  function openDB() {
+    return new Promise((resolve, reject) => {
+      const req = indexedDB.open(DB_NAME, DB_VERSION);
+      req.onupgradeneeded = () => {
+        const db = req.result;
+        createStoreIfMissing(db, 'transactions', 'id', [
+          'date', 'month_key', 'year_key', 'type',
+          'base_currency', 'platform', 'original_currency', 'category',
+        ]);
+        createStoreIfMissing(db, 'price_observations', 'id', [
+          'date', 'month_key', 'year_key', 'product_id',
+          'store_id', 'country_code', 'original_currency',
+        ]);
+        createStoreIfMissing(db, 'products', 'id', ['name']);
+        createStoreIfMissing(db, 'stores', 'id', ['name']);
+      };
+      req.onsuccess = () => {
+        const db = req.result;
+        db.onversionchange = () => db.close();
+        resolve(db);
+      };
+      req.onerror = () => reject(req.error);
+      req.onblocked = () => reject(new Error('資料庫被其他分頁佔用，請關閉其他分頁後重試'));
+    });
+  }
+
+  function getAll(db, storeName) {
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(storeName, 'readonly');
+      const req = tx.objectStore(storeName).getAll();
+      req.onsuccess = () => resolve(req.result || []);
+      req.onerror = () => reject(req.error);
+    });
+  }
+
+  function countAll(db, storeName) {
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(storeName, 'readonly');
+      const req = tx.objectStore(storeName).count();
+      req.onsuccess = () => resolve(req.result || 0);
+      req.onerror = () => reject(req.error);
+    });
+  }
+
+  function putMany(db, storeName, rows) {
+    if (!rows || !rows.length) return Promise.resolve(0);
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(storeName, 'readwrite');
+      const store = tx.objectStore(storeName);
+      rows.forEach(row => store.put(row));
+      tx.oncomplete = () => resolve(rows.length);
+      tx.onerror = () => reject(tx.error);
+    });
+  }
+
+  function clearStore(db, storeName) {
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(storeName, 'readwrite');
+      tx.objectStore(storeName).clear();
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+    });
+  }
+
+  // ---------- 1. 幣別 ----------
+  function initCurrencySelects() {
+    const sel = document.getElementById('displayCurrency');
+    sel.innerHTML = CURRENCIES.map(c =>
+      `<option value="${c.code}">${c.code} - ${c.name}</option>`).join('');
+    sel.value = state.displayCurrency;
+  }
+
+  function saveDisplayCurrency() {
+    const code = document.getElementById('displayCurrency').value;
+    localStorage.setItem(LS_KEYS.displayCurrency, code);
+    localStorage.setItem(LS_KEYS.baseCurrency, 'HKD');
+    state.displayCurrency = code;
+    renderInfo();
+    toast(`顯示幣已設為 ${code}`);
+  }
+
+  function resetDisplayCurrency() {
+    localStorage.setItem(LS_KEYS.displayCurrency, 'HKD');
+    state.displayCurrency = 'HKD';
+    document.getElementById('displayCurrency').value = 'HKD';
+    renderInfo();
+    toast('顯示幣已還原為 HKD');
+  }
+
+  // ---------- 2. 匯率表 ----------
+  function initRates() {
+    state.rates = Object.assign({}, DEFAULT_RATES, readJSON(LS_KEYS.exchangeRates, {}));
+    renderRates();
+  }
+
+  function renderRates() {
+    const tbody = document.getElementById('rateTbody');
+    tbody.innerHTML = CURRENCIES.map(c => {
+      const v = state.rates[c.code] ?? DEFAULT_RATES[c.code] ?? '';
+      const disabled = c.code === 'HKD' ? 'disabled' : '';
+      return `<tr>
+        <td><strong>${c.code}</strong></td>
+        <td>${c.name}</td>
+        <td class="num">
+          <input class="rate-input" type="number" min="0" step="0.0001"
+                 data-code="${c.code}" value="${v}" ${disabled}>
+        </td>
+      </tr>`;
+    }).join('');
+  }
+
+  function collectRates() {
+    const next = { HKD: 1 };
+    document.querySelectorAll('.rate-input').forEach(input => {
+      const code = input.dataset.code;
+      if (code === 'HKD') return;
+      const v = Number(input.value);
+      if (input.value !== '' && isFinite(v) && v > 0) next[code] = v;
+    });
+    return next;
+  }
+
+  function saveRates() {
+    const rates = collectRates();
+    localStorage.setItem(LS_KEYS.exchangeRates, JSON.stringify(rates));
+    state.rates = Object.assign({}, DEFAULT_RATES, rates);
+    renderRates();
+    toast('匯率表已儲存');
+  }
+
+  function resetRates() {
+    localStorage.setItem(LS_KEYS.exchangeRates, JSON.stringify(DEFAULT_RATES));
+    state.rates = Object.assign({}, DEFAULT_RATES);
+    renderRates();
+    toast('匯率表已還原為預設值');
+  }
+
+  // ---------- 3. 匯出 / 匯入 ----------
+  function download(filename, content, mime) {
+    const blob = new Blob([content], { type: mime || 'application/octet-stream' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  async function buildExportPayload(db) {
+    const data = {};
+    for (const name of STORES) {
+      data[name] = await getAll(db, name);
+    }
+    // 維持匯出契約的集合形狀：settings / countries / exchange_rates
+    data.settings = [
+      { key: 'base_currency', value: 'HKD' },
+      { key: 'display_currency', value: state.displayCurrency },
+      { key: 'exchange_rates', value: state.rates },
+    ];
+    data.countries = [];
+    data.exchange_rates = Object.keys(state.rates).map(code => ({
+      base_currency: 'HKD',
+      quote_currency: code,
+      rate: state.rates[code],
+      date: null,
+      source: 'manual',
+    }));
+
+    return {
+      schema_version: SCHEMA_VERSION,
+      exported_at: nowISO(),
+      app_version: APP_VERSION,
+      base_currency: 'HKD',
+      data,
+    };
+  }
+
+  async function exportJson() {
+    try {
+      const db = await openDB();
+      const payload = await buildExportPayload(db);
+      const name = `expense-tracker-${stamp()}.json`;
+      download(name, JSON.stringify(payload, null, 2), 'application/json');
+      localStorage.setItem(LS_KEYS.lastExportAt, payload.exported_at);
+      renderInfo();
+      toast(`已匯出 ${name}`);
+    } catch (err) {
+      console.error(err);
+      toast('匯出失敗：' + err.message, true);
+    }
+  }
+
+  function csvCell(v) {
+    const s = v === null || v === undefined ? '' : String(v);
+    return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+  }
+
+  async function exportCsv() {
+    try {
+      const db = await openDB();
+      const rows = await getAll(db, 'transactions');
+      const headers = [
+        'date', 'type', 'category', 'subcategory', 'channel', 'platform',
+        'store_name', 'product_name', 'original_currency', 'original_amount_minor',
+        'exchange_rate', 'base_currency', 'base_amount_minor', 'note', 'deleted_at',
+      ];
+      const lines = [headers.join(',')];
+      rows
+        .slice()
+        .sort((a, b) => String(a.date).localeCompare(String(b.date)))
+        .forEach(r => lines.push(headers.map(h => csvCell(r[h])).join(',')));
+      // BOM 讓 Excel 正確辨識 UTF-8 中文
+      download(`transactions-${stamp()}.csv`, '\ufeff' + lines.join('\r\n'), 'text/csv;charset=utf-8');
+      toast(`已匯出 ${rows.length} 筆交易`);
+    } catch (err) {
+      console.error(err);
+      toast('匯出 CSV 失敗：' + err.message, true);
+    }
+  }
+
+  function validatePayload(payload) {
+    if (!payload || typeof payload !== 'object') return '檔案內容不是 JSON 物件';
+    if (payload.schema_version === undefined) return '缺少 schema_version';
+    if (Number(payload.schema_version) > SCHEMA_VERSION) {
+      return `檔案 schema_version=${payload.schema_version} 高於目前支援的 ${SCHEMA_VERSION}`;
+    }
+    if (!payload.data || typeof payload.data !== 'object') return '缺少 data 物件';
+    return null;
+  }
+
+  async function importJson(file) {
+    try {
+      const text = await file.text();
+      let payload;
+      try {
+        payload = JSON.parse(text.replace(/^\ufeff/, ''));
+      } catch {
+        throw new Error('JSON 解析失敗，請確認檔案沒有被截斷');
+      }
+      const invalid = validatePayload(payload);
+      if (invalid) throw new Error(invalid);
+
+      const db = await openDB();
+      const incoming = payload.data || {};
+      const summary = STORES.map(name => `${name}: ${(incoming[name] || []).length}`).join('\n');
+
+      const ok = confirm(
+        '即將匯入以下資料（同 id 會被覆蓋，其他既有紀錄保留）：\n\n' +
+        summary + '\n\n確定繼續嗎？'
+      );
+      if (!ok) return;
+
+      for (const name of STORES) {
+        await putMany(db, name, incoming[name] || []);
+      }
+
+      // 偏好一併還原（若匯出檔有帶）
+      const settings = Array.isArray(incoming.settings) ? incoming.settings : [];
+      settings.forEach(s => {
+        if (s.key === 'display_currency' && s.value) {
+          localStorage.setItem(LS_KEYS.displayCurrency, s.value);
+          state.displayCurrency = s.value;
+        }
+      });
+
+      initCurrencySelects();
+      await renderInfo();
+      toast('匯入完成');
+    } catch (err) {
+      console.error(err);
+      toast('匯入失敗：' + err.message, true);
+    }
+  }
+
+  // ---------- 4. 清空 ----------
+  async function clearAll() {
+    const first = confirm('這會刪除這台裝置上「所有」交易、物價、商品與店鋪紀錄，且無法復原。\n\n建議先匯出 JSON 備份。要繼續嗎？');
+    if (!first) return;
+    const second = confirm('最後確認：真的清空全部資料？');
+    if (!second) return;
+    try {
+      const db = await openDB();
+      for (const name of STORES) await clearStore(db, name);
+      await renderInfo();
+      toast('所有資料已清空');
+    } catch (err) {
+      console.error(err);
+      toast('清空失敗：' + err.message, true);
+    }
+  }
+
+  // ---------- 5. 資料庫資訊 ----------
+  async function renderInfo() {
+    document.getElementById('infoDbName').textContent = DB_NAME;
+    document.getElementById('infoDbVersion').textContent = String(DB_VERSION);
+    document.getElementById('infoDisplay').textContent =
+      `${state.displayCurrency} - ${currencyName(state.displayCurrency)}`;
+
+    const last = localStorage.getItem(LS_KEYS.lastExportAt);
+    document.getElementById('lastExportInfo').textContent = last
+      ? `上次匯出：${new Date(last).toLocaleString('zh-HK')}`
+      : '尚未匯出過備份。建議每次改動資料後匯出一份。';
+
+    try {
+      const db = await openDB();
+      const counts = await Promise.all(STORES.map(name => countAll(db, name)));
+      document.getElementById('infoTx').textContent = `${counts[0]} 筆`;
+      document.getElementById('infoPrice').textContent = `${counts[1]} 筆`;
+      document.getElementById('infoProduct').textContent = `${counts[2]} 筆`;
+      document.getElementById('infoStore').textContent = `${counts[3]} 筆`;
+      document.getElementById('dbStatus').textContent = `IndexedDB v${DB_VERSION}`;
+    } catch (err) {
+      document.getElementById('dbStatus').textContent = 'IndexedDB 讀取失敗';
+      console.error(err);
+    }
+  }
+
+  // ---------- 初始化 ----------
+  function bind() {
+    document.getElementById('saveDisplayBtn').addEventListener('click', saveDisplayCurrency);
+    document.getElementById('resetDisplayBtn').addEventListener('click', resetDisplayCurrency);
+    document.getElementById('saveRatesBtn').addEventListener('click', saveRates);
+    document.getElementById('resetRatesBtn').addEventListener('click', resetRates);
+    document.getElementById('exportJsonBtn').addEventListener('click', exportJson);
+    document.getElementById('exportCsvBtn').addEventListener('click', exportCsv);
+    document.getElementById('clearAllBtn').addEventListener('click', clearAll);
+    document.getElementById('refreshInfoBtn').addEventListener('click', renderInfo);
+
+    document.getElementById('importFile').addEventListener('change', e => {
+      const file = e.target.files && e.target.files[0];
+      if (file) importJson(file);
+      e.target.value = '';
+    });
+  }
+
+  async function init() {
+    state.displayCurrency = localStorage.getItem(LS_KEYS.displayCurrency) || 'HKD';
+    localStorage.setItem(LS_KEYS.baseCurrency, 'HKD');
+    initCurrencySelects();
+    initRates();
+    bind();
+    await renderInfo();
+  }
+
+  document.addEventListener('DOMContentLoaded', init);
+})();
+</script>
+</body>
+</html>

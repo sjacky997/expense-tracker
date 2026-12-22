@@ -1,0 +1,186 @@
+/* =========================================================
+ * charts.css — 圖表容器層
+ * ---------------------------------------------------------
+ * 職責：
+ *   1. 圖表卡片與卡片頭的排版
+ *   2. canvas 的固定高度、等比縮放、避免版面抖動
+ *   3. 圖表旁的圖例、單位註記、空狀態
+ *   4. 分類色板（供 Chart.js 與 HTML 圖例共用）
+ *
+ * 不含：
+ *   - Chart.js 的實際配置（→ src/ui/charts/chart-config.js）
+ *   - 圖表實例生命週期（→ src/ui/charts/line-chart.js）
+ * ========================================================= */
+
+/* ---------- 1. 圖表色板 ---------- */
+:root {
+  --chart-income: #16a34a;
+  --chart-expense: #dc2626;
+  --chart-net: #2563eb;
+
+  --chart-1: #2563eb;
+  --chart-2: #16a34a;
+  --chart-3: #d97706;
+  --chart-4: #dc2626;
+  --chart-5: #7c3aed;
+  --chart-6: #0891b2;
+  --chart-7: #db2777;
+  --chart-8: #65a30d;
+  --chart-9: #c026d3;
+  --chart-10: #64748b;
+
+  --chart-grid: #eef1f4;
+}
+
+/* ---------- 2. 圖表卡片 ---------- */
+.chart-card {
+  background: var(--surface, #fff);
+  border: 1px solid var(--border, #e3e6ea);
+  border-radius: var(--radius, 12px);
+  box-shadow: var(--shadow, 0 1px 2px rgba(0, 0, 0, .04), 0 4px 12px rgba(0, 0, 0, .04));
+  padding: 16px 18px 18px;
+  margin-bottom: 16px;
+}
+
+.chart-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+
+.chart-head h2,
+.chart-head h3 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text, #1f2328);
+}
+
+.chart-head .sub,
+.chart-head .chart-note {
+  font-size: 12px;
+  color: var(--muted, #6b7280);
+}
+
+.chart-head .spacer {
+  margin-left: auto;
+}
+
+/* ---------- 3. canvas 容器 ---------- */
+/* 固定高度 + position:relative：Chart.js 的 responsive 模式才能正確計算，
+   也不會因為資料更新而讓整個頁面上下跳動。 */
+.chart-wrap {
+  position: relative;
+  width: 100%;
+  height: 300px;
+  min-height: 220px;
+}
+
+.chart-wrap.sm { height: 220px; }
+.chart-wrap.md { height: 300px; }
+.chart-wrap.lg { height: 380px; }
+
+.chart-wrap > canvas {
+  display: block;
+  width: 100% !important;
+  height: 100% !important;
+}
+
+/* 環形圖 / 圓餅圖：置中且不要拉滿寬 */
+.chart-wrap.donut {
+  height: 280px;
+  max-width: 420px;
+  margin: 0 auto;
+}
+
+/* ---------- 4. 圖例 ---------- */
+.chart-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  margin-top: 12px;
+  font-size: 12px;
+  color: var(--muted, #6b7280);
+}
+
+.chart-legend .item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.chart-legend .dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--chart-1);
+  flex: 0 0 auto;
+}
+
+.chart-legend .label { color: var(--text, #1f2328); }
+
+.chart-legend .value {
+  font-variant-numeric: tabular-nums;
+  color: var(--muted, #6b7280);
+}
+
+/* 讓 HTML 圖例能吃到 --chart-N 色 */
+.chart-legend .dot:nth-child(1) { background: var(--chart-1); }
+
+/* ---------- 5. 空狀態與載入 ---------- */
+.chart-empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: 6px;
+  height: 100%;
+  min-height: 180px;
+  border: 1px dashed var(--border-strong, #cfd4da);
+  border-radius: var(--radius, 12px);
+  color: var(--muted, #6b7280);
+  font-size: 13px;
+  text-align: center;
+  padding: 24px;
+}
+
+.chart-empty strong {
+  color: var(--text, #1f2328);
+  font-size: 14px;
+}
+
+.chart-loading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  color: var(--muted, #6b7280);
+  font-size: 13px;
+}
+
+/* ---------- 6. 圖表旁的小表格（比較頁常用） ---------- */
+.chart-side {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+  gap: 18px;
+  align-items: start;
+}
+
+.chart-side > .chart-wrap { margin: 0; }
+
+@media (max-width: 860px) {
+  .chart-side { grid-template-columns: 1fr; }
+  .chart-wrap { height: 260px; }
+}
+
+/* ---------- 7. 列印 ---------- */
+@media print {
+  .chart-card {
+    box-shadow: none;
+    border-color: #d0d0d0;
+    break-inside: avoid;
+  }
+  .chart-wrap { height: 240px; }
+}

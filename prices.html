@@ -1,0 +1,747 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>物價紀錄</title>
+<style>
+:root {
+  --bg: #f6f7f9;
+  --surface: #ffffff;
+  --border: #e3e6ea;
+  --text: #1f2328;
+  --muted: #6b7280;
+  --primary: #2563eb;
+  --primary-soft: #e8f0fe;
+  --danger: #dc2626;
+  --danger-soft: #fee2e2;
+  --radius: 12px;
+  --shadow: 0 1px 2px rgba(0,0,0,.04), 0 4px 12px rgba(0,0,0,.04);
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; }
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang HK", "PingFang TC", "Microsoft JhengHei", sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  font-size: 14px;
+  line-height: 1.5;
+}
+a { color: inherit; text-decoration: none; }
+
+/* Topbar */
+.topbar {
+  position: sticky; top: 0; z-index: 10;
+  display: flex; align-items: center; gap: 16px;
+  padding: 0 20px; height: 56px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+}
+.brand { font-weight: 700; font-size: 15px; letter-spacing: .2px; }
+.nav { display: flex; gap: 4px; margin-left: 8px; }
+.nav a { padding: 6px 10px; border-radius: 8px; color: var(--muted); font-weight: 500; }
+.nav a:hover { background: var(--primary-soft); color: var(--primary); }
+.nav a.active { background: var(--primary-soft); color: var(--primary); }
+.topbar-right { margin-left: auto; display: flex; align-items: center; gap: 10px; }
+
+/* Layout */
+.container { max-width: 1120px; margin: 0 auto; padding: 20px; }
+.page-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
+.page-head h1 { font-size: 20px; margin: 0; }
+.controls { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-left: auto; }
+
+/* Buttons & inputs */
+select, input[type="text"], input[type="number"], input[type="date"], textarea {
+  height: 34px; padding: 0 10px; border: 1px solid var(--border);
+  border-radius: 8px; background: var(--surface); font-size: 13px; color: var(--text);
+  font-family: inherit;
+}
+textarea { height: auto; padding: 8px 10px; resize: vertical; }
+select:focus, input:focus, textarea:focus { outline: 2px solid var(--primary-soft); border-color: var(--primary); }
+.btn {
+  height: 34px; padding: 0 12px; border: 1px solid var(--border);
+  border-radius: 8px; background: var(--surface); cursor: pointer;
+  font-size: 13px; font-weight: 500; color: var(--text); font-family: inherit;
+}
+.btn:hover { border-color: var(--primary); color: var(--primary); }
+.btn-primary { background: var(--primary); color: #fff; border-color: var(--primary); }
+.btn-primary:hover { color: #fff; opacity: .92; }
+.btn-danger { color: var(--danger); }
+.btn-danger:hover { border-color: var(--danger); color: var(--danger); background: var(--danger-soft); }
+.btn-sm { height: 28px; padding: 0 8px; font-size: 12px; }
+
+/* Cards */
+.card {
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: var(--radius); padding: 16px; box-shadow: var(--shadow);
+  margin-bottom: 16px;
+}
+.card h2 { font-size: 15px; margin: 0 0 12px; }
+
+/* Form */
+.form-grid {
+  display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px;
+}
+.form-grid .field { display: flex; flex-direction: column; gap: 4px; }
+.form-grid .field.span-2 { grid-column: span 2; }
+.form-grid .field.span-4 { grid-column: span 4; }
+.form-grid label { font-size: 12px; color: var(--muted); font-weight: 500; }
+.form-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 12px; }
+@media (max-width: 820px) {
+  .form-grid { grid-template-columns: repeat(2, 1fr); }
+  .form-grid .field.span-4 { grid-column: span 2; }
+}
+
+/* Filters */
+.filters {
+  display: flex; gap: 10px; flex-wrap: wrap; align-items: center;
+  margin-bottom: 12px;
+}
+.filters label { font-size: 12px; color: var(--muted); }
+
+/* Table */
+.table-wrap { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-size: 13px; }
+th, td { padding: 8px 10px; text-align: left; border-bottom: 1px solid var(--border); white-space: nowrap; }
+th { font-size: 12px; color: var(--muted); font-weight: 600; background: #fafbfc; }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+tr:last-child td { border-bottom: 0; }
+.spec { color: var(--muted); font-size: 12px; }
+.badge {
+  display: inline-block; padding: 2px 6px; border-radius: 6px;
+  font-size: 11px; background: var(--primary-soft); color: var(--primary);
+  font-weight: 600;
+}
+.empty { text-align: center; padding: 40px 16px; color: var(--muted); }
+.empty h3 { margin: 0 0 8px; color: var(--text); font-size: 16px; }
+.empty p { margin: 0 0 16px; font-size: 13px; }
+
+/* Toast */
+.toast {
+  position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%);
+  background: #111827; color: #fff; padding: 10px 16px; border-radius: 10px;
+  font-size: 13px; box-shadow: var(--shadow); z-index: 50;
+  opacity: 0; pointer-events: none; transition: opacity .2s;
+}
+.toast.show { opacity: 1; }
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">記帳本</div>
+  <nav class="nav">
+    <a href="index.html">Dashboard</a>
+    <a href="transactions.html">交易</a>
+    <a href="prices.html" class="active">物價</a>
+    <a href="compare.html">比較</a>
+    <a href="settings.html">設定</a>
+  </nav>
+  <div class="topbar-right">
+    <span class="badge" id="dbStatus">本地 IndexedDB</span>
+  </div>
+</header>
+
+<main class="container">
+  <div class="page-head">
+    <h1>物價紀錄</h1>
+    <div class="controls">
+      <button class="btn" id="toggleFormBtn">收合表單</button>
+      <button class="btn" id="loadSampleBtn">載入示例資料</button>
+    </div>
+  </div>
+
+  <!-- 錄入表單 -->
+  <div class="card" id="formCard">
+    <h2>新增物價觀察</h2>
+    <form id="priceForm" autocomplete="off">
+      <div class="form-grid">
+        <div class="field">
+          <label>日期 *</label>
+          <input type="date" id="fDate" required>
+        </div>
+        <div class="field span-2">
+          <label>商品名稱 *</label>
+          <input type="text" id="fProduct" list="productList" placeholder="例如：牛奶" required>
+          <datalist id="productList"></datalist>
+        </div>
+        <div class="field">
+          <label>規格</label>
+          <input type="text" id="fSpec" placeholder="例如：1L / 500ml">
+        </div>
+
+        <div class="field">
+          <label>單位</label>
+          <input type="text" id="fUnit" list="unitList" placeholder="瓶 / 包 / 個">
+          <datalist id="unitList">
+            <option value="個"><option value="件"><option value="包"><option value="瓶">
+            <option value="盒"><option value="罐"><option value="袋"><option value="kg">
+            <option value="g"><option value="ml"><option value="L"><option value="片">
+          </datalist>
+        </div>
+        <div class="field span-2">
+          <label>店名 *</label>
+          <input type="text" id="fStore" list="storeList" placeholder="例如：惠康 / 盒馬 / 大國藥妝" required>
+          <datalist id="storeList"></datalist>
+        </div>
+        <div class="field">
+          <label>國家/地區 *</label>
+          <select id="fCountry" required></select>
+        </div>
+
+        <div class="field">
+          <label>貨幣 *</label>
+          <select id="fCurrency" required></select>
+        </div>
+        <div class="field">
+          <label>價格（原幣）*</label>
+          <input type="number" id="fPrice" step="0.01" min="0" placeholder="0.00" required>
+        </div>
+        <div class="field span-2">
+          <label>備註</label>
+          <input type="text" id="fNote" placeholder="可選">
+        </div>
+      </div>
+      <div class="form-actions">
+        <button type="reset" class="btn">清除</button>
+        <button type="submit" class="btn btn-primary">儲存物價</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- 篩選 -->
+  <div class="filters">
+    <label>商品</label>
+    <select id="filterProduct"><option value="">全部</option></select>
+    <label>店</label>
+    <select id="filterStore"><option value="">全部</option></select>
+    <label>國家</label>
+    <select id="filterCountry"><option value="">全部</option></select>
+    <button class="btn btn-sm" id="clearFiltersBtn">清除篩選</button>
+  </div>
+
+  <!-- 列表 -->
+  <div class="card">
+    <div class="table-wrap">
+      <table id="priceTable">
+        <thead>
+          <tr>
+            <th>日期</th>
+            <th>商品</th>
+            <th>規格 / 單位</th>
+            <th>店</th>
+            <th>國家</th>
+            <th class="num">原幣價格</th>
+            <th class="num">HKD 折算</th>
+            <th>備註</th>
+            <th>操作</th>
+          </tr>
+        </thead>
+        <tbody id="priceTbody"></tbody>
+      </table>
+    </div>
+    <div id="emptyState" class="empty" style="display:none;">
+      <h3>還沒有物價紀錄</h3>
+      <p>新增第一筆物價觀察，或載入示例資料看看列表效果。</p>
+    </div>
+  </div>
+</main>
+
+<div class="toast" id="toast"></div>
+
+<script>
+/* =========================================================
+ * prices.html — 物價紀錄（方案一）
+ * ---------------------------------------------------------
+ * 共用 IndexedDB「expense_tracker_db」，DB_VERSION = 2
+ * 倉庫：
+ *   price_observations：物價觀察（主表）
+ *   products：商品標準化（id, name, spec, unit）
+ *   stores：店鋪（id, name, country_code）
+ *   transactions：由 index.html 建立，這裡只確保存在
+ *
+ * 注意：index.html 的 DB_VERSION 必須也改成 2，
+ *       否則先開 prices.html 再開 index.html 會報 VersionError。
+ * ========================================================= */
+(() => {
+  'use strict';
+
+  const DB_NAME = 'expense_tracker_db';
+  const DB_VERSION = 2;
+
+  // 示範用固定匯率：1 原幣 = ? HKD（正式版應讀 exchange_rates 倉庫）
+  const RATE_TO_HKD = {
+    HKD: 1, CNY: 1.08, JPY: 0.052, USD: 7.8, TWD: 0.24,
+    KRW: 0.0058, SGD: 5.8, GBP: 9.9, EUR: 8.4, THB: 0.22,
+    MYR: 1.7, AUD: 5.1, CAD: 5.7,
+  };
+
+  const CURRENCIES = [
+    { code: 'HKD', name: '港幣' },
+    { code: 'CNY', name: '人民幣' },
+    { code: 'JPY', name: '日圓' },
+    { code: 'USD', name: '美元' },
+    { code: 'TWD', name: '新台幣' },
+    { code: 'KRW', name: '韓元' },
+    { code: 'SGD', name: '新加坡元' },
+    { code: 'GBP', name: '英鎊' },
+    { code: 'EUR', name: '歐元' },
+    { code: 'THB', name: '泰銖' },
+    { code: 'MYR', name: '馬幣' },
+    { code: 'AUD', name: '澳元' },
+    { code: 'CAD', name: '加元' },
+  ];
+
+  const COUNTRIES = [
+    { code: 'HK', name: '香港' },
+    { code: 'CN', name: '中國內地' },
+    { code: 'JP', name: '日本' },
+    { code: 'TW', name: '台灣' },
+    { code: 'US', name: '美國' },
+    { code: 'KR', name: '韓國' },
+    { code: 'SG', name: '新加坡' },
+    { code: 'GB', name: '英國' },
+    { code: 'EU', name: '歐盟' },
+    { code: 'TH', name: '泰國' },
+    { code: 'MY', name: '馬來西亞' },
+    { code: 'AU', name: '澳洲' },
+    { code: 'CA', name: '加拿大' },
+  ];
+
+  const state = {
+    observations: [],
+    products: [],
+    stores: [],
+    filters: { productName: '', storeName: '', countryCode: '' },
+  };
+
+  // ---------- 工具 ----------
+  function uuid() {
+    if (typeof crypto !== 'undefined' && crypto.randomUUID) return crypto.randomUUID();
+    return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => {
+      const r = Math.random() * 16 | 0;
+      const v = c === 'x' ? r : (r & 0x3 | 0x8);
+      return v.toString(16);
+    });
+  }
+  function nowISO() { return new Date().toISOString(); }
+  function todayISO() {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  }
+  function minorUnitOf(currency) { return currency === 'JPY' || currency === 'KRW' ? 1 : 100; }
+  function escapeHtml(s) {
+    return String(s ?? '').replace(/[&<>"']/g, c => ({
+      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+    }[c]));
+  }
+  function toast(msg) {
+    const el = document.getElementById('toast');
+    el.textContent = msg;
+    el.classList.add('show');
+    clearTimeout(toast._t);
+    toast._t = setTimeout(() => el.classList.remove('show'), 2200);
+  }
+  function fmtMoney(minor, currency) {
+    const digits = minorUnitOf(currency) === 1 ? 0 : 2;
+    const value = minor / minorUnitOf(currency);
+    try {
+      return new Intl.NumberFormat('zh-HK', {
+        style: 'currency', currency,
+        minimumFractionDigits: digits, maximumFractionDigits: digits,
+      }).format(value);
+    } catch {
+      return `${currency} ${value.toFixed(digits)}`;
+    }
+  }
+  function countryName(code) {
+    return (COUNTRIES.find(c => c.code === code) || { name: code }).name;
+  }
+
+  // ---------- IndexedDB ----------
+  function openDB() {
+    return new Promise((resolve, reject) => {
+      const req = indexedDB.open(DB_NAME, DB_VERSION);
+      req.onupgradeneeded = (e) => {
+        const db = e.target.result;
+
+        if (!db.objectStoreNames.contains('transactions')) {
+          const s = db.createObjectStore('transactions', { keyPath: 'id' });
+          s.createIndex('date', 'date');
+          s.createIndex('month_key', 'month_key');
+          s.createIndex('year_key', 'year_key');
+          s.createIndex('type', 'type');
+        }
+
+        if (!db.objectStoreNames.contains('price_observations')) {
+          const s = db.createObjectStore('price_observations', { keyPath: 'id' });
+          s.createIndex('date', 'date');
+          s.createIndex('month_key', 'month_key');
+          s.createIndex('year_key', 'year_key');
+          s.createIndex('product_id', 'product_id');
+          s.createIndex('store_id', 'store_id');
+          s.createIndex('country_code', 'country_code');
+          s.createIndex('original_currency', 'original_currency');
+        }
+
+        if (!db.objectStoreNames.contains('products')) {
+          const s = db.createObjectStore('products', { keyPath: 'id' });
+          s.createIndex('name', 'name');
+        }
+
+        if (!db.objectStoreNames.contains('stores')) {
+          const s = db.createObjectStore('stores', { keyPath: 'id' });
+          s.createIndex('name', 'name');
+        }
+      };
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+  }
+
+  function getAll(db, storeName) {
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(storeName, 'readonly');
+      const req = tx.objectStore(storeName).getAll();
+      req.onsuccess = () => resolve(req.result || []);
+      req.onerror = () => reject(req.error);
+    });
+  }
+
+  function put(db, storeName, row) {
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(storeName, 'readwrite');
+      tx.objectStore(storeName).put(row);
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+    });
+  }
+
+  // ---------- 商品 / 店鋪標準化 ----------
+  async function findOrCreateProduct(db, name, spec, unit) {
+    const products = await getAll(db, 'products');
+    const found = products.find(p =>
+      p.name === name && (p.spec || '') === (spec || '') && (p.unit || '') === (unit || '')
+    );
+    if (found) return found;
+    const p = {
+      id: uuid(), name, spec: spec || '', unit: unit || '',
+      category: '', created_at: nowISO(), updated_at: nowISO(),
+    };
+    await put(db, 'products', p);
+    return p;
+  }
+
+  async function findOrCreateStore(db, name, countryCode) {
+    const stores = await getAll(db, 'stores');
+    const found = stores.find(s => s.name === name && s.country_code === countryCode);
+    if (found) return found;
+    const s = {
+      id: uuid(), name, country_code: countryCode,
+      created_at: nowISO(), updated_at: nowISO(),
+    };
+    await put(db, 'stores', s);
+    return s;
+  }
+
+  // ---------- 折算 ----------
+  function calcBaseMinor(originalMinor, currency, baseCurrency = 'HKD') {
+    const origMajor = originalMinor / minorUnitOf(currency);
+    const rate = RATE_TO_HKD[currency] || 1;
+    const baseMajor = origMajor * rate;
+    return Math.round(baseMajor * 100);
+  }
+
+  // ---------- 表單初始化 ----------
+  function initSelects() {
+    const countrySel = document.getElementById('fCountry');
+    countrySel.innerHTML = COUNTRIES.map(c =>
+      `<option value="${c.code}">${c.name}</option>`).join('');
+    countrySel.value = 'HK';
+
+    const curSel = document.getElementById('fCurrency');
+    curSel.innerHTML = CURRENCIES.map(c =>
+      `<option value="${c.code}">${c.code} - ${c.name}</option>`).join('');
+    curSel.value = 'HKD';
+
+    document.getElementById('fDate').value = todayISO();
+  }
+
+  // ---------- 提交表單 ----------
+  async function handleSubmit(e) {
+    e.preventDefault();
+
+    const date = document.getElementById('fDate').value;
+    const productName = document.getElementById('fProduct').value.trim();
+    const spec = document.getElementById('fSpec').value.trim();
+    const unit = document.getElementById('fUnit').value.trim();
+    const storeName = document.getElementById('fStore').value.trim();
+    const countryCode = document.getElementById('fCountry').value;
+    const currency = document.getElementById('fCurrency').value;
+    const priceMajor = parseFloat(document.getElementById('fPrice').value);
+    const note = document.getElementById('fNote').value.trim();
+
+    if (!date || !productName || !storeName || !countryCode || !currency || !isFinite(priceMajor) || priceMajor < 0) {
+      toast('請填寫所有必填欄位');
+      return;
+    }
+
+    const originalMinor = Math.round(priceMajor * minorUnitOf(currency));
+    const baseMinor = calcBaseMinor(originalMinor, currency, 'HKD');
+    const [y, m] = date.split('-');
+
+    const db = await openDB();
+    const product = await findOrCreateProduct(db, productName, spec, unit);
+    const store = await findOrCreateStore(db, storeName, countryCode);
+
+    const obs = {
+      id: uuid(),
+      date,
+      month_key: `${y}-${m}`,
+      year_key: y,
+      product_id: product.id,
+      product_name: productName,
+      product_spec: spec,
+      product_unit: unit,
+      store_id: store.id,
+      store_name: storeName,
+      country_code: countryCode,
+      original_currency: currency,
+      original_amount_minor: originalMinor,
+      exchange_rate: RATE_TO_HKD[currency] || 1,
+      exchange_rate_date: date,
+      base_currency: 'HKD',
+      base_amount_minor: baseMinor,
+      note,
+      created_at: nowISO(),
+      updated_at: nowISO(),
+      deleted_at: null,
+    };
+
+    await put(db, 'price_observations', obs);
+    db.close();
+
+    toast('已儲存物價紀錄');
+    document.getElementById('priceForm').reset();
+    initSelects();
+    await refresh();
+  }
+
+  // ---------- 篩選 ----------
+  function applyFilters() {
+    const { productName, storeName, countryCode } = state.filters;
+    return state.observations.filter(o => {
+      if (o.deleted_at) return false;
+      if (productName && o.product_name !== productName) return false;
+      if (storeName && o.store_name !== storeName) return false;
+      if (countryCode && o.country_code !== countryCode) return false;
+      return true;
+    });
+  }
+
+  // ---------- 渲染 ----------
+  function renderFilters() {
+    const active = state.observations.filter(o => !o.deleted_at);
+
+    const productNames = Array.from(new Set(active.map(o => o.product_name))).sort();
+    const storeNames = Array.from(new Set(active.map(o => o.store_name))).sort();
+    const countryCodes = Array.from(new Set(active.map(o => o.country_code)));
+
+    const fp = document.getElementById('filterProduct');
+    fp.innerHTML = '<option value="">全部</option>' +
+      productNames.map(n => `<option value="${escapeHtml(n)}">${escapeHtml(n)}</option>`).join('');
+    fp.value = state.filters.productName;
+
+    const fs = document.getElementById('filterStore');
+    fs.innerHTML = '<option value="">全部</option>' +
+      storeNames.map(n => `<option value="${escapeHtml(n)}">${escapeHtml(n)}</option>`).join('');
+    fs.value = state.filters.storeName;
+
+    const fc = document.getElementById('filterCountry');
+    fc.innerHTML = '<option value="">全部</option>' +
+      countryCodes.map(c => `<option value="${c}">${countryName(c)}</option>`).join('');
+    fc.value = state.filters.countryCode;
+
+    // datalist
+    document.getElementById('productList').innerHTML =
+      productNames.map(n => `<option value="${escapeHtml(n)}">`).join('');
+    document.getElementById('storeList').innerHTML =
+      storeNames.map(n => `<option value="${escapeHtml(n)}">`).join('');
+  }
+
+  function renderTable() {
+    const rows = applyFilters()
+      .sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+
+    const tbody = document.getElementById('priceTbody');
+    const empty = document.getElementById('emptyState');
+    const table = document.getElementById('priceTable');
+
+    if (rows.length === 0) {
+      tbody.innerHTML = '';
+      table.style.display = 'none';
+      empty.style.display = '';
+      return;
+    }
+    table.style.display = '';
+    empty.style.display = 'none';
+
+    tbody.innerHTML = rows.map(o => {
+      const specUnit = [o.product_spec, o.product_unit].filter(Boolean).join(' / ');
+      const orig = fmtMoney(o.original_amount_minor, o.original_currency);
+      const base = fmtMoney(o.base_amount_minor, o.base_currency || 'HKD');
+      return `
+        <tr>
+          <td>${escapeHtml(o.date)}</td>
+          <td>${escapeHtml(o.product_name)}</td>
+          <td class="spec">${escapeHtml(specUnit) || '—'}</td>
+          <td>${escapeHtml(o.store_name)}</td>
+          <td>${escapeHtml(countryName(o.country_code))}</td>
+          <td class="num">${escapeHtml(orig)}</td>
+          <td class="num">${escapeHtml(base)}</td>
+          <td>${escapeHtml(o.note) || '—'}</td>
+          <td>
+            <button class="btn btn-sm btn-danger" data-del="${escapeHtml(o.id)}">刪除</button>
+          </td>
+        </tr>
+      `;
+    }).join('');
+  }
+
+  // ---------- 刪除（軟刪除） ----------
+  async function handleDelete(id) {
+    if (!confirm('確定刪除這筆物價紀錄？')) return;
+    const db = await openDB();
+    const obs = await new Promise((resolve, reject) => {
+      const tx = db.transaction('price_observations', 'readonly');
+      const req = tx.objectStore('price_observations').get(id);
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+    if (!obs) { db.close(); return; }
+    obs.deleted_at = nowISO();
+    obs.updated_at = nowISO();
+    await put(db, 'price_observations', obs);
+    db.close();
+    toast('已刪除');
+    await refresh();
+  }
+
+  // ---------- 示例資料 ----------
+  async function loadSampleData() {
+    const db = await openDB();
+
+    // [date, product, spec, unit, store, country, currency, priceMajor]
+    const samples = [
+      ['2024-03-01', '牛奶', '1L', '盒', '惠康', 'HK', 'HKD', 25.00],
+      ['2026-03-01', '牛奶', '1L', '盒', '惠康', 'HK', 'HKD', 28.00],
+      ['2026-03-01', '牛奶', '1L', '盒', '百佳', 'HK', 'HKD', 26.00],
+      ['2026-03-01', '牛奶', '1L', '盒', '盒馬', 'CN', 'CNY', 12.00],
+      ['2026-03-01', '牛奶', '1L', '盒', '永旺', 'JP', 'JPY', 198],
+      ['2024-06-01', '口罩', '50片', '盒', '屈臣氏', 'HK', 'HKD', 38.00],
+      ['2026-06-01', '口罩', '50片', '盒', '屈臣氏', 'HK', 'HKD', 45.00],
+      ['2026-06-01', '口罩', '50片', '盒', '大國藥妝', 'JP', 'JPY', 680],
+      ['2026-06-01', '口罩', '50片', '盒', '盒馬', 'CN', 'CNY', 29.90],
+    ];
+
+    const existing = await getAll(db, 'price_observations');
+    const existingKeys = new Set(existing.map(o =>
+      `${o.date}|${o.product_name}|${o.product_spec}|${o.store_name}|${o.country_code}`));
+
+    let inserted = 0;
+    for (const [date, productName, spec, unit, storeName, countryCode, currency, priceMajor] of samples) {
+      const key = `${date}|${productName}|${spec}|${storeName}|${countryCode}`;
+      if (existingKeys.has(key)) continue;
+
+      const originalMinor = Math.round(priceMajor * minorUnitOf(currency));
+      const baseMinor = calcBaseMinor(originalMinor, currency, 'HKD');
+      const [y, m] = date.split('-');
+
+      const product = await findOrCreateProduct(db, productName, spec, unit);
+      const store = await findOrCreateStore(db, storeName, countryCode);
+
+      const obs = {
+        id: uuid(), date, month_key: `${y}-${m}`, year_key: y,
+        product_id: product.id, product_name: productName,
+        product_spec: spec, product_unit: unit,
+        store_id: store.id, store_name: storeName, country_code: countryCode,
+        original_currency: currency, original_amount_minor: originalMinor,
+        exchange_rate: RATE_TO_HKD[currency] || 1, exchange_rate_date: date,
+        base_currency: 'HKD', base_amount_minor: baseMinor,
+        note: '', created_at: nowISO(), updated_at: nowISO(), deleted_at: null,
+      };
+      await put(db, 'price_observations', obs);
+      inserted++;
+    }
+
+    db.close();
+    toast(inserted > 0 ? `已載入 ${inserted} 筆示例物價` : '示例資料已存在，未重複載入');
+    await refresh();
+  }
+
+  // ---------- 刷新 ----------
+  async function refresh() {
+    const db = await openDB();
+    state.observations = await getAll(db, 'price_observations');
+    state.products = await getAll(db, 'products');
+    state.stores = await getAll(db, 'stores');
+    db.close();
+
+    renderFilters();
+    renderTable();
+  }
+
+  // ---------- 事件綁定 ----------
+  function bindEvents() {
+    document.getElementById('priceForm').addEventListener('submit', handleSubmit);
+
+    document.getElementById('toggleFormBtn').addEventListener('click', () => {
+      const card = document.getElementById('formCard');
+      const btn = document.getElementById('toggleFormBtn');
+      const hidden = card.style.display === 'none';
+      card.style.display = hidden ? '' : 'none';
+      btn.textContent = hidden ? '收合表單' : '展開表單';
+    });
+
+    document.getElementById('loadSampleBtn').addEventListener('click', async () => {
+      try { await loadSampleData(); }
+      catch (e) { console.error(e); toast('載入示例資料失敗'); }
+    });
+
+    document.getElementById('filterProduct').addEventListener('change', (e) => {
+      state.filters.productName = e.target.value; renderTable();
+    });
+    document.getElementById('filterStore').addEventListener('change', (e) => {
+      state.filters.storeName = e.target.value; renderTable();
+    });
+    document.getElementById('filterCountry').addEventListener('change', (e) => {
+      state.filters.countryCode = e.target.value; renderTable();
+    });
+    document.getElementById('clearFiltersBtn').addEventListener('click', () => {
+      state.filters = { productName: '', storeName: '', countryCode: '' };
+      renderFilters(); renderTable();
+    });
+
+    document.getElementById('priceTbody').addEventListener('click', (e) => {
+      const btn = e.target.closest('button[data-del]');
+      if (btn) handleDelete(btn.dataset.del);
+    });
+  }
+
+  // ---------- 初始化 ----------
+  async function init() {
+    initSelects();
+    bindEvents();
+    try {
+      await refresh();
+    } catch (e) {
+      console.error(e);
+      toast('讀取本地資料失敗');
+    }
+  }
+
+  document.addEventListener('DOMContentLoaded', init);
+})();
+</script>
+</body>
+</html>

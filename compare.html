@@ -1,0 +1,694 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>價格比較</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<style>
+:root {
+  --bg: #f6f7f9;
+  --surface: #ffffff;
+  --border: #e3e6ea;
+  --text: #1f2328;
+  --muted: #6b7280;
+  --primary: #2563eb;
+  --primary-soft: #e8f0fe;
+  --danger: #dc2626;
+  --radius: 12px;
+  --shadow: 0 1px 2px rgba(0,0,0,.04), 0 4px 12px rgba(0,0,0,.04);
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; }
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang HK", "PingFang TC", "Microsoft JhengHei", sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  font-size: 14px;
+  line-height: 1.5;
+}
+a { color: inherit; text-decoration: none; }
+
+/* Topbar */
+.topbar {
+  position: sticky; top: 0; z-index: 10;
+  display: flex; align-items: center; gap: 16px;
+  padding: 0 20px; height: 56px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+}
+.brand { font-weight: 700; font-size: 15px; letter-spacing: .2px; }
+.nav { display: flex; gap: 4px; margin-left: 8px; }
+.nav a { padding: 6px 10px; border-radius: 8px; color: var(--muted); font-weight: 500; }
+.nav a:hover { background: var(--primary-soft); color: var(--primary); }
+.nav a.active { background: var(--primary-soft); color: var(--primary); }
+.topbar-right { margin-left: auto; display: flex; align-items: center; gap: 10px; }
+
+/* Layout */
+.container { max-width: 1120px; margin: 0 auto; padding: 20px; }
+.page-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
+.page-head h1 { font-size: 20px; margin: 0; }
+
+/* Controls */
+.controls-row {
+  display: flex; gap: 20px; flex-wrap: wrap; align-items: flex-end;
+}
+.field { display: flex; flex-direction: column; gap: 4px; }
+.field label { font-size: 12px; color: var(--muted); font-weight: 500; }
+select {
+  height: 34px; padding: 0 10px; border: 1px solid var(--border);
+  border-radius: 8px; background: var(--surface); font-size: 13px; color: var(--text);
+  min-width: 200px;
+}
+select:focus { outline: 2px solid var(--primary-soft); border-color: var(--primary); }
+.seg {
+  display: inline-flex; background: var(--surface);
+  border: 1px solid var(--border); border-radius: 10px; padding: 2px;
+}
+.seg button {
+  border: 0; background: transparent; padding: 6px 12px;
+  border-radius: 8px; cursor: pointer; font-size: 13px; color: var(--muted);
+  font-weight: 500; font-family: inherit;
+}
+.seg button.active { background: var(--primary); color: #fff; }
+
+/* Cards */
+.card {
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: var(--radius); padding: 16px; box-shadow: var(--shadow);
+  margin-bottom: 16px;
+}
+.cards {
+  display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px;
+  margin-bottom: 16px;
+}
+@media (max-width: 720px) { .cards { grid-template-columns: 1fr; } }
+.cards .card { margin-bottom: 0; }
+.cards .label { color: var(--muted); font-size: 12px; }
+.cards .value {
+  font-size: 24px; font-weight: 700; margin-top: 4px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Chart */
+.chart-card {
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: var(--radius); padding: 16px; box-shadow: var(--shadow);
+  margin-bottom: 16px;
+}
+.chart-head {
+  display: flex; align-items: center; justify-content: space-between;
+  margin-bottom: 8px;
+}
+.chart-head h2 { font-size: 15px; margin: 0; }
+.chart-wrap { position: relative; height: 340px; }
+
+/* Table */
+.table-wrap { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-size: 13px; }
+th, td { padding: 8px 10px; text-align: left; border-bottom: 1px solid var(--border); white-space: nowrap; }
+th { font-size: 12px; color: var(--muted); font-weight: 600; background: #fafbfc; }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+tr:last-child td { border-bottom: 0; }
+.spec { color: var(--muted); font-size: 12px; }
+.badge {
+  display: inline-block; padding: 2px 6px; border-radius: 6px;
+  font-size: 11px; background: var(--primary-soft); color: var(--primary);
+  font-weight: 600;
+}
+.diff-up { color: var(--danger); }
+.diff-zero { color: var(--muted); }
+
+/* Empty */
+.empty { text-align: center; padding: 48px 16px; color: var(--muted); }
+.empty h3 { margin: 0 0 8px; color: var(--text); font-size: 16px; }
+.empty p { margin: 0 0 16px; font-size: 13px; }
+.btn {
+  display: inline-block; height: 34px; line-height: 34px; padding: 0 12px;
+  border: 1px solid var(--border); border-radius: 8px; background: var(--surface);
+  cursor: pointer; font-size: 13px; font-weight: 500; color: var(--text);
+  font-family: inherit;
+}
+.btn-primary { background: var(--primary); color: #fff; border-color: var(--primary); }
+.btn-primary:hover { opacity: .92; }
+
+/* Toast */
+.toast {
+  position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%);
+  background: #111827; color: #fff; padding: 10px 16px; border-radius: 10px;
+  font-size: 13px; box-shadow: var(--shadow); z-index: 50;
+  opacity: 0; pointer-events: none; transition: opacity .2s;
+}
+.toast.show { opacity: 1; }
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">記帳本</div>
+  <nav class="nav">
+    <a href="index.html">Dashboard</a>
+    <a href="transactions.html">交易</a>
+    <a href="prices.html">物價</a>
+    <a href="compare.html" class="active">比較</a>
+    <a href="settings.html">設定</a>
+  </nav>
+  <div class="topbar-right">
+    <span class="badge" id="dbStatus">本地 IndexedDB</span>
+  </div>
+</header>
+
+<main class="container">
+  <div class="page-head">
+    <h1>價格比較</h1>
+  </div>
+
+  <!-- 控制區 -->
+  <div class="card">
+    <div class="controls-row">
+      <div class="field">
+        <label>商品</label>
+        <select id="productSelect"></select>
+      </div>
+      <div class="field">
+        <label>比較維度</label>
+        <div class="seg" id="dimSeg">
+          <button data-dim="store" class="active">店與店</button>
+          <button data-dim="country">國與國</button>
+          <button data-dim="period">時期與時期</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 摘要 -->
+  <div class="cards" id="summaryCards" style="display:none;">
+    <div class="card">
+      <div class="label" id="sumMinLabel">最低價</div>
+      <div class="value" id="sumMin">—</div>
+    </div>
+    <div class="card">
+      <div class="label" id="sumMaxLabel">最高價</div>
+      <div class="value" id="sumMax">—</div>
+    </div>
+    <div class="card">
+      <div class="label">最大差距</div>
+      <div class="value" id="sumDiff">—</div>
+    </div>
+  </div>
+
+  <!-- 圖表 -->
+  <div class="chart-card" id="chartCard" style="display:none;">
+    <div class="chart-head">
+      <h2 id="chartTitle">價格比較</h2>
+      <span class="badge">HKD</span>
+    </div>
+    <div class="chart-wrap">
+      <canvas id="compareChart"></canvas>
+    </div>
+  </div>
+
+  <!-- 表格 -->
+  <div class="card" id="tableCard" style="display:none;">
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>項目</th>
+            <th>說明</th>
+            <th class="num">原幣價格</th>
+            <th class="num">HKD 價格</th>
+            <th class="num">與基準差</th>
+            <th class="num">差幅</th>
+          </tr>
+        </thead>
+        <tbody id="resultTbody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- 空狀態 -->
+  <div id="emptyState" class="empty" style="display:none;">
+    <h3>沒有可比數據</h3>
+    <p id="emptyMsg">請先到「物價」頁新增物價紀錄。</p>
+    <a href="prices.html" class="btn btn-primary">前往物價頁</a>
+  </div>
+</main>
+
+<div class="toast" id="toast"></div>
+
+<script>
+/* =========================================================
+ * compare.html — 價格比較工作台（方案一）
+ * ---------------------------------------------------------
+ * 共用 IndexedDB「expense_tracker_db」，DB_VERSION = 2
+ * 讀取 price_observations 倉庫。
+ *
+ * 比較維度：
+ *   store   ：同商品、同規格、同單位，按店分組，取各店最新日期價格
+ *   country ：同商品、同規格、同單位，按國家分組，取各國最新日期價格
+ *   period  ：同商品、同規格、同單位，按年份分組，取各年平均價格
+ *
+ * 基準：
+ *   store / country：最低 HKD 價格
+ *   period         ：最早年份的 HKD 平均價
+ *
+ * 注意：匯率目前用固定表（與 prices.html 一致），
+ *       正式版應改讀 exchange_rates 倉庫的歷史匯率。
+ * ========================================================= */
+(() => {
+  'use strict';
+
+  const DB_NAME = 'expense_tracker_db';
+  const DB_VERSION = 2;
+  const STORE = 'price_observations';
+
+  const COUNTRIES = {
+    HK: '香港', CN: '中國內地', JP: '日本', TW: '台灣', US: '美國',
+    KR: '韓國', SG: '新加坡', GB: '英國', EU: '歐盟', TH: '泰國',
+    MY: '馬來西亞', AU: '澳洲', CA: '加拿大',
+  };
+
+  const state = {
+    observations: [],
+    products: [],
+    selectedProductKey: '',
+    dimension: 'store',
+    chart: null,
+  };
+
+  // ---------- 工具 ----------
+  function productKeyOf(o) {
+    return [o.product_name || '', o.product_spec || '', o.product_unit || ''].join('|');
+  }
+  function countryName(code) {
+    return COUNTRIES[code] || code || '—';
+  }
+  function minorUnitOf(currency) {
+    return currency === 'JPY' || currency === 'KRW' ? 1 : 100;
+  }
+  function fmtMoney(minor, currency) {
+    const unit = minorUnitOf(currency);
+    const digits = unit === 1 ? 0 : 2;
+    const value = minor / unit;
+    try {
+      return new Intl.NumberFormat('zh-HK', {
+        style: 'currency', currency,
+        minimumFractionDigits: digits, maximumFractionDigits: digits,
+      }).format(value);
+    } catch {
+      return `${currency} ${value.toFixed(digits)}`;
+    }
+  }
+  function fmtSignedMoney(minor, currency) {
+    if (minor === 0) return '—';
+    const s = fmtMoney(Math.abs(minor), currency);
+    return (minor > 0 ? '+' : '−') + s;
+  }
+  function escapeHtml(s) {
+    return String(s ?? '').replace(/[&<>"']/g, c => ({
+      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+    }[c]));
+  }
+  function toast(msg) {
+    const el = document.getElementById('toast');
+    el.textContent = msg;
+    el.classList.add('show');
+    clearTimeout(toast._t);
+    toast._t = setTimeout(() => el.classList.remove('show'), 2200);
+  }
+
+  // ---------- IndexedDB ----------
+  function openDB() {
+    return new Promise((resolve, reject) => {
+      const req = indexedDB.open(DB_NAME, DB_VERSION);
+      req.onupgradeneeded = (e) => {
+        const db = e.target.result;
+        if (!db.objectStoreNames.contains('transactions')) {
+          const s = db.createObjectStore('transactions', { keyPath: 'id' });
+          s.createIndex('date', 'date');
+          s.createIndex('month_key', 'month_key');
+          s.createIndex('year_key', 'year_key');
+          s.createIndex('type', 'type');
+        }
+        if (!db.objectStoreNames.contains('price_observations')) {
+          const s = db.createObjectStore('price_observations', { keyPath: 'id' });
+          s.createIndex('date', 'date');
+          s.createIndex('month_key', 'month_key');
+          s.createIndex('year_key', 'year_key');
+          s.createIndex('product_id', 'product_id');
+          s.createIndex('store_id', 'store_id');
+          s.createIndex('country_code', 'country_code');
+          s.createIndex('original_currency', 'original_currency');
+        }
+        if (!db.objectStoreNames.contains('products')) {
+          const s = db.createObjectStore('products', { keyPath: 'id' });
+          s.createIndex('name', 'name');
+        }
+        if (!db.objectStoreNames.contains('stores')) {
+          const s = db.createObjectStore('stores', { keyPath: 'id' });
+          s.createIndex('name', 'name');
+        }
+      };
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+  }
+
+  function getAll(db, storeName) {
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(storeName, 'readonly');
+      const req = tx.objectStore(storeName).getAll();
+      req.onsuccess = () => resolve(req.result || []);
+      req.onerror = () => reject(req.error);
+    });
+  }
+
+  // ---------- 商品列表 ----------
+  function buildProductList(observations) {
+    const map = new Map();
+    for (const o of observations) {
+      if (o.deleted_at) continue;
+      const key = productKeyOf(o);
+      if (!map.has(key)) {
+        map.set(key, {
+          key,
+          name: o.product_name || '(未命名)',
+          spec: o.product_spec || '',
+          unit: o.product_unit || '',
+        });
+      }
+    }
+    return Array.from(map.values()).sort((a, b) => a.name.localeCompare(b.name, 'zh-Hant'));
+  }
+
+  function populateProductSelect() {
+    const sel = document.getElementById('productSelect');
+    sel.innerHTML = state.products.map(p => {
+      const suffix = [p.spec, p.unit].filter(Boolean).join(' / ');
+      const label = suffix ? `${p.name}（${suffix}）` : p.name;
+      return `<option value="${escapeHtml(p.key)}">${escapeHtml(label)}</option>`;
+    }).join('');
+    if (state.products.length > 0) {
+      state.selectedProductKey = state.products[0].key;
+      sel.value = state.selectedProductKey;
+    }
+  }
+
+  // ---------- 比較：店與店 ----------
+  function compareByStore(observations, productKey) {
+    const filtered = observations.filter(o =>
+      !o.deleted_at && productKeyOf(o) === productKey);
+    const byStore = new Map();
+    for (const o of filtered) {
+      const id = o.store_id || o.store_name || 'unknown';
+      if (!byStore.has(id)) byStore.set(id, []);
+      byStore.get(id).push(o);
+    }
+    const results = [];
+    for (const [, rows] of byStore) {
+      rows.sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+      const latestDate = rows[0].date;
+      const latestRows = rows.filter(r => r.date === latestDate);
+      const avgBase = latestRows.reduce((s, r) => s + (r.base_amount_minor || 0), 0) / latestRows.length;
+      const sample = latestRows[0];
+      results.push({
+        label: sample.store_name || '(未知店)',
+        sublabel: `${countryName(sample.country_code)} · ${latestDate}`,
+        currency: sample.original_currency,
+        originalAmountMinor: sample.original_amount_minor,
+        baseMinor: Math.round(avgBase),
+        date: latestDate,
+        count: latestRows.length,
+      });
+    }
+    results.sort((a, b) => a.baseMinor - b.baseMinor);
+    return results;
+  }
+
+  // ---------- 比較：國與國 ----------
+  function compareByCountry(observations, productKey) {
+    const filtered = observations.filter(o =>
+      !o.deleted_at && productKeyOf(o) === productKey);
+    const byCountry = new Map();
+    for (const o of filtered) {
+      const code = o.country_code || 'unknown';
+      if (!byCountry.has(code)) byCountry.set(code, []);
+      byCountry.get(code).push(o);
+    }
+    const results = [];
+    for (const [code, rows] of byCountry) {
+      rows.sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+      const latestDate = rows[0].date;
+      const latestRows = rows.filter(r => r.date === latestDate);
+      const avgBase = latestRows.reduce((s, r) => s + (r.base_amount_minor || 0), 0) / latestRows.length;
+      const sample = latestRows[0];
+      results.push({
+        label: countryName(code),
+        sublabel: `${sample.store_name || ''} · ${latestDate}`,
+        currency: sample.original_currency,
+        originalAmountMinor: sample.original_amount_minor,
+        baseMinor: Math.round(avgBase),
+        date: latestDate,
+        count: latestRows.length,
+      });
+    }
+    results.sort((a, b) => a.baseMinor - b.baseMinor);
+    return results;
+  }
+
+  // ---------- 比較：時期與時期 ----------
+  function compareByPeriod(observations, productKey) {
+    const filtered = observations.filter(o =>
+      !o.deleted_at && productKeyOf(o) === productKey);
+    const byYear = new Map();
+    for (const o of filtered) {
+      const y = o.year_key || (o.date || '').slice(0, 4) || 'unknown';
+      if (!byYear.has(y)) byYear.set(y, []);
+      byYear.get(y).push(o);
+    }
+    const results = [];
+    for (const [y, rows] of byYear) {
+      const avgBase = rows.reduce((s, r) => s + (r.base_amount_minor || 0), 0) / rows.length;
+      const avgOrig = rows.reduce((s, r) => s + (r.original_amount_minor || 0), 0) / rows.length;
+      const sample = rows[0];
+      results.push({
+        label: `${y} 年`,
+        sublabel: `${rows.length} 筆 · ${countryName(sample.country_code)}`,
+        currency: sample.original_currency,
+        originalAmountMinor: Math.round(avgOrig),
+        baseMinor: Math.round(avgBase),
+        date: y,
+        count: rows.length,
+      });
+    }
+    results.sort((a, b) => a.label.localeCompare(b.label));
+    return results;
+  }
+
+  // ---------- 渲染 ----------
+  function hideAll() {
+    document.getElementById('summaryCards').style.display = 'none';
+    document.getElementById('chartCard').style.display = 'none';
+    document.getElementById('tableCard').style.display = 'none';
+    document.getElementById('emptyState').style.display = 'none';
+  }
+
+  function showEmpty(msg) {
+    hideAll();
+    document.getElementById('emptyMsg').textContent = msg;
+    document.getElementById('emptyState').style.display = '';
+  }
+
+  function render() {
+    const key = state.selectedProductKey;
+    if (!key) {
+      showEmpty('請先新增物價紀錄。');
+      return;
+    }
+
+    let results;
+    if (state.dimension === 'store') {
+      results = compareByStore(state.observations, key);
+    } else if (state.dimension === 'country') {
+      results = compareByCountry(state.observations, key);
+    } else {
+      results = compareByPeriod(state.observations, key);
+    }
+
+    if (results.length === 0) {
+      showEmpty('這個商品在目前資料下沒有可比數據。');
+      return;
+    }
+
+    // 基準
+    // store / country：已按 baseMinor 升序，results[0] 為最低
+    // period：已按年份升序，results[0] 為最早
+    const baseline = results[0];
+    const baselineMinor = baseline.baseMinor;
+
+    // 摘要：最低、最高、最大差距
+    const baseValues = results.map(r => r.baseMinor);
+    const minVal = Math.min(...baseValues);
+    const maxVal = Math.max(...baseValues);
+    const maxDiffPct = minVal > 0 ? ((maxVal - minVal) / minVal * 100) : 0;
+
+    const minLabel = state.dimension === 'period' ? '最早時期' : '最低價';
+    const maxLabel = state.dimension === 'period' ? '最高時期' : '最高價';
+
+    document.getElementById('sumMinLabel').textContent = minLabel;
+    document.getElementById('sumMaxLabel').textContent = maxLabel;
+    document.getElementById('sumMin').textContent = fmtMoney(minVal, 'HKD');
+    document.getElementById('sumMax').textContent = fmtMoney(maxVal, 'HKD');
+    document.getElementById('sumDiff').textContent = maxDiffPct.toFixed(1) + '%';
+
+    document.getElementById('summaryCards').style.display = '';
+    document.getElementById('chartCard').style.display = '';
+    document.getElementById('tableCard').style.display = '';
+    document.getElementById('emptyState').style.display = 'none';
+
+    document.getElementById('chartTitle').textContent = chartTitleFor(state.dimension);
+
+    renderTable(results, baselineMinor, state.dimension);
+    renderChart(results, state.dimension);
+  }
+
+  function chartTitleFor(dim) {
+    if (dim === 'store') return '各店 HKD 價格';
+    if (dim === 'country') return '各國 HKD 價格';
+    return '各時期 HKD 平均價格';
+  }
+
+  function renderTable(results, baselineMinor, dimension) {
+    const tbody = document.getElementById('resultTbody');
+    tbody.innerHTML = results.map(r => {
+      const diff = r.baseMinor - baselineMinor;
+      const pct = baselineMinor > 0 ? (diff / baselineMinor * 100) : 0;
+      const diffStr = diff === 0 ? '—' : fmtSignedMoney(diff, 'HKD');
+      const pctStr = diff === 0 ? '—' : (diff > 0 ? '+' : '−') + Math.abs(pct).toFixed(1) + '%';
+      const diffClass = diff === 0 ? 'diff-zero' : (diff > 0 ? 'diff-up' : '');
+
+      const origCell = dimension === 'period'
+        ? '<span class="spec">—</span>'
+        : escapeHtml(fmtMoney(r.originalAmountMinor, r.currency));
+
+      return `
+        <tr>
+          <td>${escapeHtml(r.label)}</td>
+          <td class="spec">${escapeHtml(r.sublabel)}</td>
+          <td class="num">${origCell}</td>
+          <td class="num">${escapeHtml(fmtMoney(r.baseMinor, 'HKD'))}</td>
+          <td class="num ${diffClass}">${diffStr}</td>
+          <td class="num ${diffClass}">${pctStr}</td>
+        </tr>
+      `;
+    }).join('');
+  }
+
+  function renderChart(results, dimension) {
+    if (typeof Chart === 'undefined') return;
+    const ctx = document.getElementById('compareChart');
+    if (state.chart) state.chart.destroy();
+
+    const labels = results.map(r => r.label);
+    const data = results.map(r => r.baseMinor / 100); // HKD 元
+
+    state.chart = new Chart(ctx, {
+      type: 'bar',
+      data: {
+        labels,
+        datasets: [{
+          label: 'HKD 價格',
+          data,
+          backgroundColor: 'rgba(37, 99, 235, 0.55)',
+          borderColor: '#2563eb',
+          borderWidth: 1,
+          borderRadius: 6,
+        }],
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: { display: false },
+          tooltip: {
+            callbacks: {
+              label: (c) => {
+                const v = Number(c.parsed.y);
+                return `HKD ${v.toLocaleString(undefined, {
+                  minimumFractionDigits: 2, maximumFractionDigits: 2,
+                })}`;
+              },
+            },
+          },
+        },
+        scales: {
+          x: {
+            ticks: {
+              maxRotation: 45,
+              minRotation: 0,
+              autoSkip: false,
+              callback: function(value) {
+                const label = this.getLabelForValue(value);
+                return label.length > 12 ? label.slice(0, 11) + '…' : label;
+              },
+            },
+            grid: { display: false },
+          },
+          y: {
+            beginAtZero: true,
+            ticks: {
+              callback: (v) => `HKD ${v}`,
+            },
+          },
+        },
+      },
+    });
+  }
+
+  // ---------- 事件 ----------
+  function bindEvents() {
+    document.getElementById('productSelect').addEventListener('change', (e) => {
+      state.selectedProductKey = e.target.value;
+      render();
+    });
+
+    document.getElementById('dimSeg').addEventListener('click', (e) => {
+      const btn = e.target.closest('button[data-dim]');
+      if (!btn) return;
+      state.dimension = btn.dataset.dim;
+      document.querySelectorAll('#dimSeg button').forEach(b =>
+        b.classList.toggle('active', b === btn));
+      render();
+    });
+  }
+
+  // ---------- 初始化 ----------
+  async function init() {
+    try {
+      const db = await openDB();
+      state.observations = await getAll(db, STORE);
+      db.close();
+
+      state.products = buildProductList(state.observations);
+
+      if (state.products.length === 0) {
+        hideAll();
+        document.getElementById('emptyState').style.display = '';
+        return;
+      }
+
+      populateProductSelect();
+      bindEvents();
+      render();
+    } catch (e) {
+      console.error(e);
+      toast('讀取本地資料失敗');
+    }
+  }
+
+  document.addEventListener('DOMContentLoaded', init);
+})();
+</script>
+</body>
+</html>

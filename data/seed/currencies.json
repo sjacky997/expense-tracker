@@ -1,0 +1,189 @@
+{
+  "schema_version": 1,
+  "base_currency": "HKD",
+  "default_display_currency": "HKD",
+  "updated_at": "2026-12-21T00:00:00Z",
+  "notes": "幣種元資料。minor_unit 為小數位數：2 表示有分/仙，0 表示無小數（如 JPY、KRW）。匯率請存於 exchange_rates，不要放這裡。",
+  "currencies": [
+    {
+      "code": "HKD",
+      "name_zh": "港幣",
+      "name_en": "Hong Kong Dollar",
+      "symbol": "HK$",
+      "minor_unit": 2,
+      "is_base": true,
+      "country_hints": ["HK"]
+    },
+    {
+      "code": "CNY",
+      "name_zh": "人民幣",
+      "name_en": "Chinese Yuan",
+      "symbol": "¥",
+      "minor_unit": 2,
+      "is_base": false,
+      "country_hints": ["CN"]
+    },
+    {
+      "code": "JPY",
+      "name_zh": "日圓",
+      "name_en": "Japanese Yen",
+      "symbol": "¥",
+      "minor_unit": 0,
+      "is_base": false,
+      "country_hints": ["JP"]
+    },
+    {
+      "code": "USD",
+      "name_zh": "美元",
+      "name_en": "US Dollar",
+      "symbol": "$",
+      "minor_unit": 2,
+      "is_base": false,
+      "country_hints": ["US"]
+    },
+    {
+      "code": "TWD",
+      "name_zh": "新台幣",
+      "name_en": "New Taiwan Dollar",
+      "symbol": "NT$",
+      "minor_unit": 2,
+      "is_base": false,
+      "country_hints": ["TW"]
+    },
+    {
+      "code": "KRW",
+      "name_zh": "韓元",
+      "name_en": "South Korean Won",
+      "symbol": "₩",
+      "minor_unit": 0,
+      "is_base": false,
+      "country_hints": ["KR"]
+    },
+    {
+      "code": "SGD",
+      "name_zh": "新加坡元",
+      "name_en": "Singapore Dollar",
+      "symbol": "S$",
+      "minor_unit": 2,
+      "is_base": false,
+      "country_hints": ["SG"]
+    },
+    {
+      "code": "GBP",
+      "name_zh": "英鎊",
+      "name_en": "British Pound",
+      "symbol": "£",
+      "minor_unit": 2,
+      "is_base": false,
+      "country_hints": ["GB"]
+    },
+    {
+      "code": "EUR",
+      "name_zh": "歐元",
+      "name_en": "Euro",
+      "symbol": "€",
+      "minor_unit": 2,
+      "is_base": false,
+      "country_hints": ["EU", "DE", "FR", "IT", "ES", "NL"]
+    },
+    {
+      "code": "THB",
+      "name_zh": "泰銖",
+      "name_en": "Thai Baht",
+      "symbol": "฿",
+      "minor_unit": 2,
+      "is_base": false,
+      "country_hints": ["TH"]
+    },
+    {
+      "code": "MYR",
+      "name_zh": "馬幣",
+      "name_en": "Malaysian Ringgit",
+      "symbol": "RM",
+      "minor_unit": 2,
+      "is_base": false,
+      "country_hints": ["MY"]
+    },
+    {
+      "code": "AUD",
+      "name_zh": "澳元",
+      "name_en": "Australian Dollar",
+      "symbol": "A$",
+      "minor_unit": 2,
+      "is_base": false,
+      "country_hints": ["AU"]
+    },
+    {
+      "code": "CAD",
+      "name_zh": "加元",
+      "name_en": "Canadian Dollar",
+      "symbol": "C$",
+      "minor_unit": 2,
+      "is_base": false,
+      "country_hints": ["CA"]
+    },
+    {
+      "code": "VND",
+      "name_zh": "越南盾",
+      "name_en": "Vietnamese Dong",
+      "symbol": "₫",
+      "minor_unit": 0,
+      "is_base": false,
+      "country_hints": ["VN"]
+    },
+    {
+      "code": "IDR",
+      "name_zh": "印尼盾",
+      "name_en": "Indonesian Rupiah",
+      "symbol": "Rp",
+      "minor_unit": 2,
+      "is_base": false,
+      "country_hints": ["ID"]
+    },
+    {
+      "code": "PHP",
+      "name_zh": "菲律賓披索",
+      "name_en": "Philippine Peso",
+      "symbol": "₱",
+      "minor_unit": 2,
+      "is_base": false,
+      "country_hints": ["PH"]
+    },
+    {
+      "code": "INR",
+      "name_zh": "印度盧比",
+      "name_en": "Indian Rupee",
+      "symbol": "₹",
+      "minor_unit": 2,
+      "is_base": false,
+      "country_hints": ["IN"]
+    },
+    {
+      "code": "CHF",
+      "name_zh": "瑞士法郎",
+      "name_en": "Swiss Franc",
+      "symbol": "CHF",
+      "minor_unit": 2,
+      "is_base": false,
+      "country_hints": ["CH"]
+    },
+    {
+      "code": "NZD",
+      "name_zh": "紐西蘭元",
+      "name_en": "New Zealand Dollar",
+      "symbol": "NZ$",
+      "minor_unit": 2,
+      "is_base": false,
+      "country_hints": ["NZ"]
+    },
+    {
+      "code": "MOP",
+      "name_zh": "澳門元",
+      "name_en": "Macanese Pataca",
+      "symbol": "MOP$",
+      "minor_unit": 2,
+      "is_base": false,
+      "country_hints": ["MO"]
+    }
+  ]
+}

@@ -1,0 +1,25 @@
+{
+  "name": "記帳本 expense-tracker",
+  "short_name": "記帳本",
+  "description": "本地優先的多貨幣記帳與物價比較工具（IndexedDB，無後端）",
+  "lang": "zh-Hant",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#f6f7f9",
+  "theme_color": "#2563eb",
+  "icons": [
+    {
+      "src": "assets/icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ],
+  "shortcuts": [
+    { "name": "新增交易", "url": "./transactions.html" },
+    { "name": "物價紀錄", "url": "./prices.html" },
+    { "name": "價格比較", "url": "./compare.html" }
+  ]
+}

@@ -1,0 +1,376 @@
+/* =========================================================
+ * layout.css — 頁面框架與佈局層
+ * ---------------------------------------------------------
+ * 職責：
+ *   1. 頁面骨架（topbar + main）
+ *   2. 頂部導航（brand、nav、topbar-right）
+ *   3. 內容容器（container 及其變體）
+ *   4. 頁面標題與控制區（page-head、controls、controls-row）
+ *   5. 網格佈局（cards、form-grid、row-2、info-grid）
+ *   6. 響應式斷點
+ *
+ * 不含：
+ *   - 設計 tokens / reset / 表單基礎 → base.css
+ *   - 按鈕、卡片、表格、badge、toast、modal 等元件 → components.css
+ *   - 圖表容器 → charts.css
+ * ========================================================= */
+
+/* ---------- 1. 頁面骨架 ---------- */
+body {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+}
+
+main {
+  flex: 1 0 auto;
+  display: block;
+  width: 100%;
+}
+
+/* ---------- 2. 頂部導航 ---------- */
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: var(--z-topbar);
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  height: var(--topbar-height);
+  padding: 0 var(--space-5);
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+}
+
+.brand {
+  flex: 0 0 auto;
+  font-weight: 700;
+  font-size: 15px;
+  letter-spacing: .2px;
+  color: var(--text);
+  white-space: nowrap;
+}
+
+.nav {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: var(--space-2);
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.nav::-webkit-scrollbar {
+  display: none;
+}
+
+.nav a {
+  flex: 0 0 auto;
+  padding: 6px 10px;
+  border-radius: 8px;
+  color: var(--muted);
+  font-weight: 500;
+  font-size: var(--text-base);
+  white-space: nowrap;
+  transition: background var(--transition-fast), color var(--transition-fast);
+}
+
+.nav a:hover {
+  background: var(--primary-soft);
+  color: var(--primary);
+}
+
+.nav a.active {
+  background: var(--primary-soft);
+  color: var(--primary);
+}
+
+.topbar-right {
+  flex: 0 0 auto;
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+/* ---------- 3. 內容容器 ---------- */
+.container {
+  width: 100%;
+  max-width: var(--container-max);
+  margin: 0 auto;
+  padding: var(--space-5);
+}
+
+.container-narrow {
+  max-width: 960px;
+}
+
+.container-wide {
+  max-width: 1280px;
+}
+
+/* ---------- 4. 頁面標題與控制區 ---------- */
+.page-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+  margin-bottom: var(--space-4);
+}
+
+.page-head h1 {
+  font-size: var(--text-xl);
+  font-weight: 700;
+  line-height: var(--leading-tight);
+  margin: 0;
+}
+
+.page-head .controls {
+  margin-left: auto;
+}
+
+.controls {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.controls-row {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-5);
+  flex-wrap: wrap;
+}
+
+/* ---------- 5. 網格佈局 ---------- */
+
+/* 摘要卡片：3 欄 */
+.cards {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: var(--space-3);
+  margin-bottom: var(--space-4);
+}
+
+.cards > .card {
+  margin-bottom: 0;
+}
+
+/* 表單網格：4 欄，支援 span */
+.form-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: var(--space-3);
+}
+
+.form-grid > .field.span-2 { grid-column: span 2; }
+.form-grid > .field.span-3 { grid-column: span 3; }
+.form-grid > .field.span-4 { grid-column: span 4; }
+
+/* 兩欄區塊 */
+.row-2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-4);
+}
+
+/* 資訊格：4 欄 */
+.info-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: var(--space-3);
+}
+
+/* 區段間距工具 */
+.section {
+  margin-bottom: var(--space-4);
+}
+
+/* 表單操作列（常用於 form 底部） */
+.form-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+  flex-wrap: wrap;
+}
+
+.form-actions .calc-hint {
+  margin-right: auto;
+}
+
+/* 篩選列（列表頁上方） */
+.filters {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: var(--space-3);
+}
+
+.filters > label {
+  font-size: var(--text-sm);
+  color: var(--muted);
+}
+
+/* 列表頁摘要列 */
+.row-summary {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  flex-wrap: wrap;
+  padding: 10px 12px;
+  margin-bottom: var(--space-3);
+  background: var(--surface-2);
+  border-radius: 8px;
+  font-size: var(--text-base);
+}
+
+.row-summary .count {
+  margin-left: auto;
+  color: var(--muted);
+}
+
+/* ---------- 6. 響應式斷點 ---------- */
+
+/* 平板橫向 / 小筆電 */
+@media (max-width: 900px) {
+  .form-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .form-grid > .field.span-3,
+  .form-grid > .field.span-4 {
+    grid-column: span 2;
+  }
+
+  .info-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+/* 平板直向 */
+@media (max-width: 720px) {
+  .container {
+    padding: var(--space-3);
+  }
+
+  .cards {
+    grid-template-columns: 1fr;
+  }
+
+  .row-2 {
+    grid-template-columns: 1fr;
+  }
+
+  .page-head h1 {
+    font-size: var(--text-lg);
+  }
+
+  .page-head .controls {
+    margin-left: 0;
+    width: 100%;
+  }
+
+  .controls-row {
+    gap: var(--space-3);
+    align-items: stretch;
+  }
+
+  .row-summary {
+    gap: var(--space-3);
+    font-size: var(--text-sm);
+  }
+
+  .row-summary .count {
+    margin-left: 0;
+  }
+
+  .form-actions {
+    justify-content: stretch;
+  }
+
+  .form-actions .calc-hint {
+    width: 100%;
+    margin-right: 0;
+  }
+}
+
+/* 手機 */
+@media (max-width: 640px) {
+  .topbar {
+    padding: 0 var(--space-3);
+    gap: var(--space-2);
+  }
+
+  .brand {
+    font-size: 14px;
+  }
+
+  .nav {
+    margin-left: 0;
+  }
+
+  .nav a {
+    padding: 6px 8px;
+    font-size: var(--text-sm);
+  }
+
+  .topbar-right .badge {
+    display: none;
+  }
+
+  .filters {
+    gap: var(--space-2);
+  }
+
+  .filters > label {
+    flex: 0 0 auto;
+  }
+}
+
+/* 極窄 */
+@media (max-width: 400px) {
+  .form-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .form-grid > .field.span-2,
+  .form-grid > .field.span-3,
+  .form-grid > .field.span-4 {
+    grid-column: span 1;
+  }
+
+  .info-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ---------- 7. 響應式顯示工具 ---------- */
+@media (max-width: 720px) {
+  .hide-mobile {
+    display: none !important;
+  }
+}
+
+@media (min-width: 721px) {
+  .hide-desktop {
+    display: none !important;
+  }
+}
+
+/* ---------- 8. 列印 ---------- */
+@media print {
+  .topbar {
+    position: static;
+    border-bottom: 1px solid #ccc;
+  }
+
+  .container {
+    max-width: none;
+    padding: 0;
+  }
+}

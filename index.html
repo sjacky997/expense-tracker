@@ -1,0 +1,656 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>記帳 Dashboard</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<style>
+:root {
+  --bg: #f6f7f9;
+  --surface: #ffffff;
+  --border: #e3e6ea;
+  --text: #1f2328;
+  --muted: #6b7280;
+  --primary: #2563eb;
+  --primary-soft: #e8f0fe;
+  --income: #16a34a;
+  --expense: #dc2626;
+  --net: #2563eb;
+  --radius: 12px;
+  --shadow: 0 1px 2px rgba(0,0,0,.04), 0 4px 12px rgba(0,0,0,.04);
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; }
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang HK", "PingFang TC", "Microsoft JhengHei", sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  font-size: 14px;
+  line-height: 1.5;
+}
+a { color: inherit; text-decoration: none; }
+
+/* Topbar */
+.topbar {
+  position: sticky; top: 0; z-index: 10;
+  display: flex; align-items: center; gap: 16px;
+  padding: 0 20px; height: 56px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+}
+.brand { font-weight: 700; font-size: 15px; letter-spacing: .2px; }
+.nav { display: flex; gap: 4px; margin-left: 8px; }
+.nav a {
+  padding: 6px 10px; border-radius: 8px; color: var(--muted);
+  font-weight: 500;
+}
+.nav a:hover { background: var(--primary-soft); color: var(--primary); }
+.nav a.active { background: var(--primary-soft); color: var(--primary); }
+.topbar-right { margin-left: auto; display: flex; align-items: center; gap: 10px; }
+
+/* Layout */
+.container { max-width: 1120px; margin: 0 auto; padding: 20px; }
+.page-head {
+  display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+  margin-bottom: 16px;
+}
+.page-head h1 { font-size: 20px; margin: 0; }
+
+/* Controls */
+.controls { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.seg {
+  display: inline-flex; background: var(--surface);
+  border: 1px solid var(--border); border-radius: 10px; padding: 2px;
+}
+.seg button {
+  border: 0; background: transparent; padding: 6px 12px;
+  border-radius: 8px; cursor: pointer; font-size: 13px; color: var(--muted);
+  font-weight: 500;
+}
+.seg button.active { background: var(--primary); color: #fff; }
+select, input[type="month"], input[type="number"], input[type="text"], input[type="date"] {
+  height: 34px; padding: 0 10px; border: 1px solid var(--border);
+  border-radius: 8px; background: var(--surface); font-size: 13px; color: var(--text);
+}
+.btn {
+  height: 34px; padding: 0 12px; border: 1px solid var(--border);
+  border-radius: 8px; background: var(--surface); cursor: pointer;
+  font-size: 13px; font-weight: 500; color: var(--text);
+}
+.btn:hover { border-color: var(--primary); color: var(--primary); }
+.btn-primary { background: var(--primary); color: #fff; border-color: var(--primary); }
+.btn-primary:hover { color: #fff; opacity: .92; }
+
+/* Cards */
+.cards {
+  display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px;
+  margin-bottom: 16px;
+}
+@media (max-width: 720px) { .cards { grid-template-columns: 1fr; } }
+.card {
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: var(--radius); padding: 16px; box-shadow: var(--shadow);
+}
+.card .label { color: var(--muted); font-size: 12px; }
+.card .value {
+  font-size: 24px; font-weight: 700; margin-top: 4px;
+  font-variant-numeric: tabular-nums;
+}
+.card.income .value { color: var(--income); }
+.card.expense .value { color: var(--expense); }
+.card.net .value { color: var(--net); }
+
+/* Chart */
+.chart-card {
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: var(--radius); padding: 16px; box-shadow: var(--shadow);
+}
+.chart-head {
+  display: flex; align-items: center; justify-content: space-between;
+  margin-bottom: 8px;
+}
+.chart-head h2 { font-size: 15px; margin: 0; }
+.chart-wrap { position: relative; height: 360px; }
+
+/* Empty state */
+.empty { text-align: center; padding: 48px 16px; color: var(--muted); }
+.empty h3 { margin: 0 0 8px; color: var(--text); font-size: 16px; }
+.empty p { margin: 0 0 16px; font-size: 13px; }
+
+/* Toast */
+.toast {
+  position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%);
+  background: #111827; color: #fff; padding: 10px 16px; border-radius: 10px;
+  font-size: 13px; box-shadow: var(--shadow); z-index: 50;
+  opacity: 0; pointer-events: none; transition: opacity .2s;
+}
+.toast.show { opacity: 1; }
+
+/* Badge */
+.badge {
+  display: inline-block; padding: 2px 6px; border-radius: 6px;
+  font-size: 11px; background: var(--primary-soft); color: var(--primary);
+  font-weight: 600;
+}
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">記帳本</div>
+  <nav class="nav">
+    <a href="index.html" class="active">Dashboard</a>
+    <a href="transactions.html">交易</a>
+    <a href="prices.html">物價</a>
+    <a href="compare.html">比較</a>
+    <a href="settings.html">設定</a>
+  </nav>
+  <div class="topbar-right">
+    <span class="badge" id="dbStatus">本地 IndexedDB</span>
+  </div>
+</header>
+
+<main class="container">
+  <div class="page-head">
+    <h1>收支總覽</h1>
+    <div class="controls" style="margin-left:auto;">
+      <div class="seg" id="viewSeg">
+        <button data-view="month" class="active">月</button>
+        <button data-view="year">年</button>
+      </div>
+      <input type="month" id="monthPicker" />
+      <select id="yearPicker" style="display:none;"></select>
+      <select id="displayCurrency">
+        <option value="HKD">HKD</option>
+        <option value="CNY">CNY</option>
+        <option value="JPY">JPY</option>
+        <option value="USD">USD</option>
+      </select>
+    </div>
+  </div>
+
+  <div class="cards">
+    <div class="card income">
+      <div class="label">收入</div>
+      <div class="value" id="totalIncome">—</div>
+    </div>
+    <div class="card expense">
+      <div class="label">支出</div>
+      <div class="value" id="totalExpense">—</div>
+    </div>
+    <div class="card net">
+      <div class="label">淨額</div>
+      <div class="value" id="totalNet">—</div>
+    </div>
+  </div>
+
+  <div class="chart-card">
+    <div class="chart-head">
+      <h2 id="chartTitle">每日收支</h2>
+      <span class="badge" id="chartCurrencyBadge">HKD</span>
+    </div>
+    <div class="chart-wrap">
+      <canvas id="mainChart"></canvas>
+    </div>
+  </div>
+
+  <div id="emptyState" class="empty" style="display:none;">
+    <h3>還沒有交易紀錄</h3>
+    <p>新增第一筆交易，或載入示例資料看看 Dashboard 效果。</p>
+    <button class="btn btn-primary" id="loadSampleBtn">載入示例資料</button>
+  </div>
+</main>
+
+<div class="toast" id="toast"></div>
+
+<script>
+/* =========================================================
+ * index.html — 自包含 Dashboard（方案一）
+ * ---------------------------------------------------------
+ * 資料來源：IndexedDB「expense_tracker_db」的 transactions 倉庫
+ * 每筆交易最少需要：
+ *   id, date (YYYY-MM-DD), month_key (YYYY-MM), year_key (YYYY),
+ *   type ('income'|'expense'), base_currency ('HKD'),
+ *   base_amount_minor (整數，HKD 分), deleted_at (null 或 ISO)
+ *
+ * 顯示幣切換：
+ *   - 原始資料永遠以 base_currency 儲存
+ *   - 切換顯示幣時，用固定匯率表折算，不覆寫原始資料
+ *   - 正式版應改讀 exchange_rates 倉庫的歷史匯率
+ * ========================================================= */
+(() => {
+  'use strict';
+
+  const DB_NAME = 'expense_tracker_db';
+  // 必須與 prices.html / compare.html / transactions.html / settings.html 一致（皆為 2），
+  // 否則先開這一頁再開其他頁會拋 VersionError，Dashboard 會空白。
+  const DB_VERSION = 2;
+  const STORE = 'transactions';
+
+  // 顯示幣 -> 1 單位顯示幣等於多少 HKD（示範用；正式版讀 exchange_rates）
+  const RATE_TO_HKD = { HKD: 1, CNY: 1.08, JPY: 0.052, USD: 7.8 };
+
+  const state = {
+    view: 'month',
+    month: currentMonthKey(),
+    year: String(new Date().getFullYear()),
+    displayCurrency: localStorage.getItem('display_currency') || 'HKD',
+    transactions: [],
+    chart: null,
+  };
+
+  // ---------- 工具 ----------
+  function currentMonthKey() {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+  }
+
+  function uuid() {
+    if (typeof crypto !== 'undefined' && crypto.randomUUID) return crypto.randomUUID();
+    return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => {
+      const r = Math.random() * 16 | 0;
+      const v = c === 'x' ? r : (r & 0x3 | 0x8);
+      return v.toString(16);
+    });
+  }
+
+  function nowISO() { return new Date().toISOString(); }
+
+  function minorUnitOf(currency) {
+    return currency === 'JPY' ? 1 : 100;
+  }
+
+  function toast(msg) {
+    const el = document.getElementById('toast');
+    el.textContent = msg;
+    el.classList.add('show');
+    clearTimeout(toast._t);
+    toast._t = setTimeout(() => el.classList.remove('show'), 2200);
+  }
+
+  function fmtMoney(minor, currency) {
+    const digits = currency === 'JPY' ? 0 : 2;
+    const value = minor / minorUnitOf(currency);
+    try {
+      return new Intl.NumberFormat('zh-HK', {
+        style: 'currency',
+        currency,
+        minimumFractionDigits: digits,
+        maximumFractionDigits: digits,
+      }).format(value);
+    } catch {
+      return `${currency} ${value.toFixed(digits)}`;
+    }
+  }
+
+  // ---------- IndexedDB ----------
+  // 建立 v2 的完整 schema：transactions + price_observations + products + stores。
+  // 任一頁先被打開都不會缺倉庫，日後新增倉庫請升版並在此補建。
+  function createStoreIfMissing(db, name, keyPath, indexes) {
+    if (db.objectStoreNames.contains(name)) return;
+    const store = db.createObjectStore(name, { keyPath });
+    (indexes || []).forEach(idx => store.createIndex(idx, idx, { unique: false }));
+  }
+
+  function openDB() {
+    return new Promise((resolve, reject) => {
+      const req = indexedDB.open(DB_NAME, DB_VERSION);
+      req.onupgradeneeded = () => {
+        const db = req.result;
+        createStoreIfMissing(db, 'transactions', 'id', [
+          'date', 'month_key', 'year_key', 'type',
+          'base_currency', 'platform', 'original_currency', 'category',
+        ]);
+        createStoreIfMissing(db, 'price_observations', 'id', [
+          'date', 'month_key', 'year_key', 'product_id',
+          'store_id', 'country_code', 'original_currency',
+        ]);
+        createStoreIfMissing(db, 'products', 'id', ['name']);
+        createStoreIfMissing(db, 'stores', 'id', ['name']);
+      };
+      req.onsuccess = () => {
+        const db = req.result;
+        // 其他分頁要求升版時先關閉連線，避免 blocked
+        db.onversionchange = () => db.close();
+        resolve(db);
+      };
+      req.onerror = () => reject(req.error);
+      req.onblocked = () => reject(new Error('資料庫被其他分頁佔用，請關閉其他分頁後重試'));
+    });
+  }
+
+  function getAllTransactions(db) {
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(STORE, 'readonly');
+      const store = tx.objectStore(STORE);
+      const req = store.getAll();
+      req.onsuccess = () => resolve(req.result || []);
+      req.onerror = () => reject(req.error);
+    });
+  }
+
+  function putTransactions(db, rows) {
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(STORE, 'readwrite');
+      const store = tx.objectStore(STORE);
+      rows.forEach(r => store.put(r));
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+    });
+  }
+
+  // ---------- 折算 ----------
+  // base_amount_minor 是 base_currency（HKD）的最小單位（分）。
+  // 回傳顯示幣的最小單位。
+  function toDisplayMinor(tx, displayCurrency) {
+    const baseMinor = Number(tx.base_amount_minor || 0); // HKD 分
+    if (displayCurrency === 'HKD') return baseMinor;
+
+    const rate = RATE_TO_HKD[displayCurrency] || 1; // 1 顯示幣 = rate HKD
+    const baseMajor = baseMinor / 100;              // HKD 元
+    const displayMajor = baseMajor / rate;          // 顯示幣元
+    return Math.round(displayMajor * minorUnitOf(displayCurrency));
+  }
+
+  // ---------- 聚合 ----------
+  function aggregateForMonth(transactions, monthKey, displayCurrency) {
+    const year = Number(monthKey.slice(0, 4));
+    const month = Number(monthKey.slice(5, 7));
+    const daysInMonth = new Date(year, month, 0).getDate();
+
+    const buckets = Array.from({ length: daysInMonth }, (_, i) => ({
+      key: String(i + 1), income: 0, expense: 0, net: 0,
+    }));
+
+    transactions
+      .filter(t => t.month_key === monthKey && !t.deleted_at)
+      .forEach(t => {
+        const day = Number(String(t.date).slice(8, 10)) - 1;
+        if (day < 0 || day >= buckets.length) return;
+        const amt = toDisplayMinor(t, displayCurrency);
+        if (t.type === 'income') buckets[day].income += amt;
+        else buckets[day].expense += amt;
+      });
+
+    buckets.forEach(b => { b.net = b.income - b.expense; });
+    return buckets;
+  }
+
+  function aggregateForYear(transactions, year, displayCurrency) {
+    const buckets = Array.from({ length: 12 }, (_, i) => ({
+      key: String(i + 1), income: 0, expense: 0, net: 0,
+    }));
+
+    transactions
+      .filter(t => t.year_key === year && !t.deleted_at)
+      .forEach(t => {
+        const m = Number(String(t.date).slice(5, 7)) - 1;
+        if (m < 0 || m >= 12) return;
+        const amt = toDisplayMinor(t, displayCurrency);
+        if (t.type === 'income') buckets[m].income += amt;
+        else buckets[m].expense += amt;
+      });
+
+    buckets.forEach(b => { b.net = b.income - b.expense; });
+    return buckets;
+  }
+
+  // ---------- 渲染 ----------
+  function render() {
+    const cur = state.displayCurrency;
+    const isMonth = state.view === 'month';
+
+    let buckets, title, labels;
+    if (isMonth) {
+      buckets = aggregateForMonth(state.transactions, state.month, cur);
+      title = `${state.month} 每日收支`;
+      labels = buckets.map(b => `${Number(b.key)}日`);
+    } else {
+      buckets = aggregateForYear(state.transactions, state.year, cur);
+      title = `${state.year} 年每月收支`;
+      labels = buckets.map(b => `${Number(b.key)}月`);
+    }
+
+    const totalIncome = buckets.reduce((s, b) => s + b.income, 0);
+    const totalExpense = buckets.reduce((s, b) => s + b.expense, 0);
+    const totalNet = totalIncome - totalExpense;
+
+    document.getElementById('totalIncome').textContent = fmtMoney(totalIncome, cur);
+    document.getElementById('totalExpense').textContent = fmtMoney(totalExpense, cur);
+    document.getElementById('totalNet').textContent = fmtMoney(totalNet, cur);
+    document.getElementById('chartTitle').textContent = title;
+    document.getElementById('chartCurrencyBadge').textContent = cur;
+
+    drawChart(labels, buckets, cur);
+  }
+
+  function drawChart(labels, buckets, currency) {
+    if (typeof Chart === 'undefined') {
+      toast('Chart.js 未載入，請檢查網路連線');
+      return;
+    }
+
+    const unit = minorUnitOf(currency); // 顯示幣最小單位
+    const toMajor = (minor) => minor / unit;
+
+    const ctx = document.getElementById('mainChart');
+    if (state.chart) state.chart.destroy();
+
+    state.chart = new Chart(ctx, {
+      type: 'line',
+      data: {
+        labels,
+        datasets: [
+          {
+            label: '收入',
+            data: buckets.map(b => toMajor(b.income)),
+            borderColor: '#16a34a',
+            backgroundColor: 'rgba(22,163,74,.08)',
+            tension: 0.3, fill: true,
+            pointRadius: 2, pointHoverRadius: 4,
+          },
+          {
+            label: '支出',
+            data: buckets.map(b => toMajor(b.expense)),
+            borderColor: '#dc2626',
+            backgroundColor: 'rgba(220,38,38,.08)',
+            tension: 0.3, fill: true,
+            pointRadius: 2, pointHoverRadius: 4,
+          },
+          {
+            label: '淨額',
+            data: buckets.map(b => toMajor(b.net)),
+            borderColor: '#2563eb',
+            backgroundColor: 'rgba(37,99,235,.06)',
+            tension: 0.3, fill: false,
+            pointRadius: 2, pointHoverRadius: 4,
+            borderDash: [4, 4],
+          },
+        ],
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        interaction: { mode: 'index', intersect: false },
+        plugins: {
+          legend: {
+            position: 'bottom',
+            labels: { boxWidth: 12, boxHeight: 12, padding: 16 },
+          },
+          tooltip: {
+            callbacks: {
+              label: (c) => {
+                const v = c.parsed.y;
+                const d = currency === 'JPY' ? 0 : 2;
+                return `${c.dataset.label}: ${currency} ${Number(v).toLocaleString(undefined, {
+                  minimumFractionDigits: d, maximumFractionDigits: d,
+                })}`;
+              },
+            },
+          },
+        },
+        scales: {
+          x: { grid: { display: false } },
+          y: {
+            beginAtZero: true,
+            ticks: {
+              callback: (v) => `${currency} ${Number(v).toLocaleString(undefined, {
+                maximumFractionDigits: currency === 'JPY' ? 0 : 0,
+              })}`,
+            },
+          },
+        },
+      },
+    });
+  }
+
+  // ---------- 控制項 ----------
+  function rebuildYearOptions() {
+    const yearPicker = document.getElementById('yearPicker');
+    const years = new Set([String(new Date().getFullYear())]);
+    state.transactions.forEach(t => { if (t.year_key) years.add(String(t.year_key)); });
+    const sorted = Array.from(years).sort().reverse();
+    yearPicker.innerHTML = sorted.map(y => `<option value="${y}">${y} 年</option>`).join('');
+    if (!sorted.includes(state.year)) state.year = sorted[0];
+    yearPicker.value = state.year;
+  }
+
+  function setupControls() {
+    const monthPicker = document.getElementById('monthPicker');
+    const yearPicker = document.getElementById('yearPicker');
+    const viewSeg = document.getElementById('viewSeg');
+    const displayCurrency = document.getElementById('displayCurrency');
+
+    monthPicker.value = state.month;
+    displayCurrency.value = state.displayCurrency;
+    rebuildYearOptions();
+
+    viewSeg.addEventListener('click', (e) => {
+      const btn = e.target.closest('button[data-view]');
+      if (!btn) return;
+      state.view = btn.dataset.view;
+      viewSeg.querySelectorAll('button').forEach(b => b.classList.toggle('active', b === btn));
+      const isMonth = state.view === 'month';
+      monthPicker.style.display = isMonth ? '' : 'none';
+      yearPicker.style.display = isMonth ? 'none' : '';
+      render();
+    });
+
+    monthPicker.addEventListener('change', () => {
+      if (!monthPicker.value) return;
+      state.month = monthPicker.value;
+      render();
+    });
+
+    yearPicker.addEventListener('change', () => {
+      state.year = yearPicker.value;
+      render();
+    });
+
+    displayCurrency.addEventListener('change', () => {
+      state.displayCurrency = displayCurrency.value;
+      localStorage.setItem('display_currency', state.displayCurrency);
+      render();
+    });
+  }
+
+  // ---------- 示例資料 ----------
+  async function loadSampleData() {
+    const db = await openDB();
+
+    // origAmt 為原幣最小單位；rate = 1 原幣 = ? HKD
+    const samples = [
+      { date: '2026-12-01', store: '超市',     platform: 'offline', product: '',         origCur: 'HKD', origAmt: 12000,   rate: 1,     type: 'expense' },
+      { date: '2026-12-03', store: 'XX旗艦店', platform: 'taobao',  product: '藍牙耳機', origCur: 'CNY', origAmt: 19900,   rate: 1.08,  type: 'expense' },
+      { date: '2026-12-05', store: '餐廳',     platform: 'offline', product: '',         origCur: 'HKD', origAmt: 8550,    rate: 1,     type: 'expense' },
+      { date: '2026-12-08', store: '藥妝店',   platform: 'offline', product: '維他命',   origCur: 'JPY', origAmt: 1500,    rate: 0.052, type: 'expense' },
+      { date: '2026-12-10', store: '公司',     platform: 'offline', product: '薪水',     origCur: 'HKD', origAmt: 3000000, rate: 1,     type: 'income'  },
+      { date: '2026-12-15', store: 'Amazon',   platform: 'amazon',  product: '鍵盤',     origCur: 'USD', origAmt: 4999,    rate: 7.8,   type: 'expense' },
+      { date: '2026-12-18', store: '便利商店', platform: 'offline', product: '',         origCur: 'HKD', origAmt: 2500,    rate: 1,     type: 'expense' },
+      { date: '2026-11-20', store: '日本藥妝', platform: 'offline', product: '面膜',     origCur: 'JPY', origAmt: 2000,    rate: 0.052, type: 'expense' },
+      { date: '2026-11-25', store: '公司',     platform: 'offline', product: '薪水',     origCur: 'HKD', origAmt: 3000000, rate: 1,     type: 'income'  },
+      { date: '2026-10-12', store: '書店',     platform: 'offline', product: '書',       origCur: 'HKD', origAmt: 15000,   rate: 1,     type: 'expense' },
+    ];
+
+    const rows = samples.map(s => {
+      const [y, m] = s.date.split('-');
+      const origUnit = minorUnitOf(s.origCur);
+      const origMajor = s.origAmt / origUnit;          // 原幣元
+      const baseMajor = origMajor * s.rate;            // HKD 元
+      const baseMinor = Math.round(baseMajor * 100);   // HKD 分
+
+      return {
+        id: uuid(),
+        date: s.date,
+        month_key: `${y}-${m}`,
+        year_key: y,
+        type: s.type,
+        channel: s.platform === 'offline' ? 'offline' : 'online',
+        platform: s.platform,
+        store_name: s.store,
+        product_name: s.product,
+        original_currency: s.origCur,
+        original_amount_minor: s.origAmt,
+        exchange_rate: s.rate,
+        exchange_rate_date: s.date,
+        base_currency: 'HKD',
+        base_amount_minor: baseMinor,
+        note: '',
+        created_at: nowISO(),
+        updated_at: nowISO(),
+        deleted_at: null,
+      };
+    });
+
+    await putTransactions(db, rows);
+    db.close();
+    toast(`已載入 ${rows.length} 筆示例交易`);
+    await refresh();
+  }
+
+  // ---------- 刷新 ----------
+  async function refresh() {
+    const db = await openDB();
+    state.transactions = await getAllTransactions(db);
+    db.close();
+
+    const hasData = state.transactions.length > 0;
+    document.getElementById('emptyState').style.display = hasData ? 'none' : '';
+    document.querySelector('.chart-card').style.display = hasData ? '' : 'none';
+    document.querySelector('.cards').style.display = hasData ? '' : 'none';
+
+    if (!hasData) return;
+
+    rebuildYearOptions();
+    render();
+  }
+
+  // ---------- 初始化 ----------
+  async function init() {
+    document.getElementById('monthPicker').value = state.month;
+    document.getElementById('displayCurrency').value = state.displayCurrency;
+
+    document.getElementById('loadSampleBtn').addEventListener('click', async () => {
+      try {
+        await loadSampleData();
+      } catch (e) {
+        console.error(e);
+        toast('載入示例資料失敗');
+      }
+    });
+
+    try {
+      await refresh();
+      setupControls();
+    } catch (e) {
+      console.error(e);
+      toast('讀取本地資料失敗');
+    }
+  }
+
+  document.addEventListener('DOMContentLoaded', init);
+})();
+</script>
+</body>
+</html>

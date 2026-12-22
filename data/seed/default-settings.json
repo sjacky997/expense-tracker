@@ -1,0 +1,106 @@
+{
+  "schema_version": 1,
+  "app_version": "0.1.0",
+  "updated_at": "2026-12-21T00:00:00Z",
+  "notes": "應用預設設定。首次啟動時載入；使用者修改後存於 localStorage 或 IndexedDB 的 settings 倉庫，不會覆寫此 seed 檔。",
+
+  "currency": {
+    "base_currency": "HKD",
+    "display_currency": "HKD",
+    "display_currency_mode": "transaction_date",
+    "auto_rate_lookup": true,
+    "rate_fallback": "latest_available"
+  },
+
+  "locale": {
+    "language": "zh-Hant",
+    "region": "HK",
+    "date_format": "YYYY-MM-DD",
+    "month_format": "YYYY-MM",
+    "number_format": "1,234.56",
+    "first_day_of_week": 1,
+    "timezone": "Asia/Hong_Kong"
+  },
+
+  "transaction": {
+    "default_type": "expense",
+    "default_channel": "offline",
+    "default_platform": "offline",
+    "default_currency": "HKD",
+    "require_store": true,
+    "require_product_for_online": false,
+    "allow_zero_amount": false,
+    "allow_future_date": false,
+    "recent_days_limit": 3650,
+    "shipping_included_in_base": false,
+    "show_calc_hint": true,
+    "quantity_default": 1
+  },
+
+  "price": {
+    "default_currency": "HKD",
+    "require_spec": false,
+    "require_unit": false,
+    "require_country": true,
+    "normalize_product_name": true,
+    "compare_baseline": "lowest",
+    "period_aggregation": "year",
+    "show_original_price_in_period": false
+  },
+
+  "dashboard": {
+    "default_view": "month",
+    "default_month": "current",
+    "default_year": "current",
+    "show_income_line": true,
+    "show_expense_line": true,
+    "show_net_line": true,
+    "chart_fill": true,
+    "chart_tension": 0.3,
+    "chart_animation": true
+  },
+
+  "ui": {
+    "theme": "light",
+    "accent_color": "#2563eb",
+    "font_size": "default",
+    "compact_table": false,
+    "sticky_table_header": true,
+    "toast_duration_ms": 2200,
+    "confirm_before_delete": true,
+    "form_collapsible": true
+  },
+
+  "data": {
+    "export_format": "json",
+    "export_pretty": true,
+    "include_deleted": true,
+    "include_soft_deleted_in_stats": false,
+    "csv_export_transactions": false,
+    "auto_backup_reminder_days": 14,
+    "last_backup_at": null
+  },
+
+  "pwa": {
+    "install_prompt_enabled": true,
+    "offline_mode": true,
+    "update_notification": true
+  },
+
+  "exchange_rates": {
+    "source": "manual",
+    "auto_update": false,
+    "update_interval_hours": 24,
+    "manual_override_allowed": true,
+    "rate_direction": "quote_to_base"
+  },
+
+  "validation": {
+    "max_amount_minor": 999999999999,
+    "min_year": 2000,
+    "max_year": 2100,
+    "max_note_length": 500,
+    "max_product_name_length": 120,
+    "max_store_name_length": 120
+  }
+}

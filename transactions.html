@@ -1,0 +1,1075 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>交易紀錄</title>
+<style>
+:root {
+  --bg: #f6f7f9;
+  --surface: #ffffff;
+  --border: #e3e6ea;
+  --text: #1f2328;
+  --muted: #6b7280;
+  --primary: #2563eb;
+  --primary-soft: #e8f0fe;
+  --income: #16a34a;
+  --income-soft: #dcfce7;
+  --expense: #dc2626;
+  --expense-soft: #fee2e2;
+  --radius: 12px;
+  --shadow: 0 1px 2px rgba(0,0,0,.04), 0 4px 12px rgba(0,0,0,.04);
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; }
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang HK", "PingFang TC", "Microsoft JhengHei", sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  font-size: 14px;
+  line-height: 1.5;
+}
+a { color: inherit; text-decoration: none; }
+
+.topbar {
+  position: sticky; top: 0; z-index: 10;
+  display: flex; align-items: center; gap: 16px;
+  padding: 0 20px; height: 56px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+}
+.brand { font-weight: 700; font-size: 15px; letter-spacing: .2px; }
+.nav { display: flex; gap: 4px; margin-left: 8px; }
+.nav a { padding: 6px 10px; border-radius: 8px; color: var(--muted); font-weight: 500; }
+.nav a:hover { background: var(--primary-soft); color: var(--primary); }
+.nav a.active { background: var(--primary-soft); color: var(--primary); }
+.topbar-right { margin-left: auto; display: flex; align-items: center; gap: 10px; }
+
+.container { max-width: 1180px; margin: 0 auto; padding: 20px; }
+.page-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
+.page-head h1 { font-size: 20px; margin: 0; }
+.controls { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-left: auto; }
+
+select, input[type="text"], input[type="number"], input[type="date"], input[type="url"], textarea {
+  height: 34px; padding: 0 10px; border: 1px solid var(--border);
+  border-radius: 8px; background: var(--surface); font-size: 13px; color: var(--text);
+  font-family: inherit;
+}
+select:disabled {
+  background: #fafbfc;
+  color: var(--muted);
+  cursor: not-allowed;
+  opacity: .75;
+}
+textarea { height: auto; padding: 8px 10px; resize: vertical; }
+select:focus, input:focus, textarea:focus { outline: 2px solid var(--primary-soft); border-color: var(--primary); }
+.btn {
+  height: 34px; padding: 0 12px; border: 1px solid var(--border);
+  border-radius: 8px; background: var(--surface); cursor: pointer;
+  font-size: 13px; font-weight: 500; color: var(--text); font-family: inherit;
+}
+.btn:hover { border-color: var(--primary); color: var(--primary); }
+.btn-primary { background: var(--primary); color: #fff; border-color: var(--primary); }
+.btn-primary:hover { color: #fff; opacity: .92; }
+.btn-danger { color: var(--expense); }
+.btn-danger:hover { border-color: var(--expense); color: var(--expense); background: var(--expense-soft); }
+.btn-sm { height: 28px; padding: 0 8px; font-size: 12px; }
+
+.card {
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: var(--radius); padding: 16px; box-shadow: var(--shadow);
+  margin-bottom: 16px;
+}
+.card h2 { font-size: 15px; margin: 0 0 12px; }
+
+.form-grid {
+  display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px;
+}
+.form-grid .field { display: flex; flex-direction: column; gap: 4px; }
+.form-grid .field.span-2 { grid-column: span 2; }
+.form-grid .field.span-3 { grid-column: span 3; }
+.form-grid .field.span-4 { grid-column: span 4; }
+.form-grid label { font-size: 12px; color: var(--muted); font-weight: 500; }
+.form-grid label .req { color: var(--expense); }
+.form-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 12px; align-items: center; }
+.calc-hint {
+  font-size: 12px; color: var(--muted); margin-right: auto;
+  padding: 6px 10px; background: #fafbfc; border-radius: 8px; border: 1px dashed var(--border);
+}
+.calc-hint strong { color: var(--text); font-weight: 600; }
+@media (max-width: 900px) {
+  .form-grid { grid-template-columns: repeat(2, 1fr); }
+  .form-grid .field.span-3, .form-grid .field.span-4 { grid-column: span 2; }
+}
+
+.seg {
+  display: inline-flex; background: var(--bg);
+  border: 1px solid var(--border); border-radius: 10px; padding: 2px;
+  height: 34px; align-items: center;
+}
+.seg button {
+  border: 0; background: transparent; padding: 6px 14px;
+  border-radius: 8px; cursor: pointer; font-size: 13px; color: var(--muted);
+  font-weight: 500; font-family: inherit; height: 28px;
+}
+.seg button.active[data-type="expense"] { background: var(--expense); color: #fff; }
+.seg button.active[data-type="income"] { background: var(--income); color: #fff; }
+
+.filters {
+  display: flex; gap: 10px; flex-wrap: wrap; align-items: center;
+  margin-bottom: 12px;
+}
+.filters label { font-size: 12px; color: var(--muted); }
+
+.table-wrap { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-size: 13px; }
+th, td { padding: 8px 10px; text-align: left; border-bottom: 1px solid var(--border); white-space: nowrap; }
+th { font-size: 12px; color: var(--muted); font-weight: 600; background: #fafbfc; }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+tr:last-child td { border-bottom: 0; }
+.spec { color: var(--muted); font-size: 12px; }
+.badge {
+  display: inline-block; padding: 2px 6px; border-radius: 6px;
+  font-size: 11px; background: var(--primary-soft); color: var(--primary);
+  font-weight: 600;
+}
+.badge-type-income { background: var(--income-soft); color: var(--income); }
+.badge-type-expense { background: var(--expense-soft); color: var(--expense); }
+.badge-category { background: #f3f4f6; color: #374151; }
+.amt-income { color: var(--income); font-weight: 600; }
+.amt-expense { color: var(--expense); font-weight: 600; }
+.row-summary {
+  display: flex; gap: 16px; align-items: center; flex-wrap: wrap;
+  padding: 10px 12px; background: #fafbfc; border-radius: 8px;
+  margin-bottom: 12px; font-size: 13px;
+}
+.row-summary strong { font-weight: 700; font-variant-numeric: tabular-nums; }
+.row-summary .income strong { color: var(--income); }
+.row-summary .expense strong { color: var(--expense); }
+.row-summary .net strong { color: var(--primary); }
+.row-summary .count { color: var(--muted); margin-left: auto; }
+
+.empty { text-align: center; padding: 40px 16px; color: var(--muted); }
+.empty h3 { margin: 0 0 8px; color: var(--text); font-size: 16px; }
+.empty p { margin: 0 0 16px; font-size: 13px; }
+
+.toast {
+  position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%);
+  background: #111827; color: #fff; padding: 10px 16px; border-radius: 10px;
+  font-size: 13px; box-shadow: var(--shadow); z-index: 50;
+  opacity: 0; pointer-events: none; transition: opacity .2s;
+}
+.toast.show { opacity: 1; }
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">記帳本</div>
+  <nav class="nav">
+    <a href="index.html">Dashboard</a>
+    <a href="transactions.html" class="active">交易</a>
+    <a href="prices.html">物價</a>
+    <a href="compare.html">比較</a>
+    <a href="settings.html">設定</a>
+  </nav>
+  <div class="topbar-right">
+    <span class="badge" id="dbStatus">本地 IndexedDB</span>
+  </div>
+</header>
+
+<main class="container">
+  <div class="page-head">
+    <h1>交易紀錄</h1>
+    <div class="controls">
+      <button class="btn" id="toggleFormBtn">收合表單</button>
+      <button class="btn" id="loadSampleBtn">載入示例資料</button>
+    </div>
+  </div>
+
+  <div class="card" id="formCard">
+    <h2>新增交易</h2>
+    <form id="txForm" autocomplete="off">
+      <div class="form-grid">
+        <div class="field">
+          <label>日期 <span class="req">*</span></label>
+          <input type="date" id="fDate" required>
+        </div>
+        <div class="field">
+          <label>類型 <span class="req">*</span></label>
+          <div class="seg" id="typeSeg">
+            <button type="button" data-type="expense" class="active">支出</button>
+            <button type="button" data-type="income">收入</button>
+          </div>
+          <input type="hidden" id="fType" value="expense">
+        </div>
+        <div class="field">
+          <label>渠道</label>
+          <select id="fChannel">
+            <option value="offline">線下</option>
+            <option value="online">網購</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>平台</label>
+          <select id="fPlatform">
+            <option value="offline">線下</option>
+            <option value="taobao">淘寶</option>
+            <option value="tmall">天貓</option>
+            <option value="jd">京東</option>
+            <option value="pdd">拼多多</option>
+            <option value="amazon">Amazon</option>
+            <option value="shopee">Shopee</option>
+            <option value="rakuten">樂天</option>
+            <option value="other_online">其他網購</option>
+          </select>
+        </div>
+
+        <div class="field span-2">
+          <label>店名 <span class="req">*</span></label>
+          <input type="text" id="fStore" list="storeList" placeholder="例如：惠康 / XX旗艦店" required>
+          <datalist id="storeList"></datalist>
+        </div>
+        <div class="field span-2">
+          <label>產品名</label>
+          <input type="text" id="fProduct" list="productList" placeholder="網購建議填寫，例如：藍牙耳機">
+          <datalist id="productList"></datalist>
+        </div>
+
+        <div class="field">
+          <label>貨幣 <span class="req">*</span></label>
+          <select id="fCurrency" required></select>
+        </div>
+        <div class="field">
+          <label>金額（原幣）<span class="req">*</span></label>
+          <input type="number" id="fAmount" step="0.01" min="0" placeholder="0.00" required>
+        </div>
+        <div class="field">
+          <label>匯率（1 原幣 = ? HKD）</label>
+          <input type="number" id="fRate" step="0.0001" min="0" placeholder="自動帶入">
+        </div>
+        <div class="field">
+          <label>HKD 折算（自動）</label>
+          <input type="text" id="fBasePreview" readonly style="background:#fafbfc; color:var(--muted);">
+        </div>
+
+        <div class="field span-2">
+          <label>備註</label>
+          <input type="text" id="fNote" placeholder="可選">
+        </div>
+        <div class="field">
+          <label id="fCategoryLabel">支出類型 <span class="req">*</span></label>
+          <select id="fCategory" required></select>
+        </div>
+        <div class="field">
+          <label>子分類</label>
+          <select id="fSubcategory"></select>
+        </div>
+
+        <div class="field span-2">
+          <label>商品連結</label>
+          <input type="url" id="fUrl" placeholder="https://...（可選）">
+        </div>
+        <div class="field">
+          <label>運費（原幣）</label>
+          <input type="number" id="fShipping" step="0.01" min="0" placeholder="0">
+        </div>
+        <div class="field">
+          <label>數量</label>
+          <input type="number" id="fQty" step="1" min="1" placeholder="1">
+        </div>
+      </div>
+      <div class="form-actions">
+        <span class="calc-hint" id="calcHint">HKD 折算：—</span>
+        <button type="reset" class="btn">清除</button>
+        <button type="submit" class="btn btn-primary">儲存交易</button>
+      </div>
+    </form>
+  </div>
+
+  <div class="filters">
+    <label>月份</label>
+    <input type="month" id="filterMonth">
+    <label>類型</label>
+    <select id="filterType">
+      <option value="">全部</option>
+      <option value="expense">支出</option>
+      <option value="income">收入</option>
+    </select>
+    <label>分類</label>
+    <select id="filterCategory"><option value="">全部</option></select>
+    <label>渠道</label>
+    <select id="filterChannel">
+      <option value="">全部</option>
+      <option value="offline">線下</option>
+      <option value="online">網購</option>
+    </select>
+    <label>幣種</label>
+    <select id="filterCurrency"><option value="">全部</option></select>
+    <label>關鍵字</label>
+    <input type="text" id="filterKeyword" placeholder="店名 / 產品 / 備註">
+    <button class="btn btn-sm" id="clearFiltersBtn">清除篩選</button>
+  </div>
+
+  <div class="card">
+    <div class="row-summary" id="summary" style="display:none;">
+      <span class="count" id="sumCount">0 筆</span>
+      <span class="income">收入 <strong id="sumIncome">—</strong></span>
+      <span class="expense">支出 <strong id="sumExpense">—</strong></span>
+      <span class="net">淨額 <strong id="sumNet">—</strong></span>
+      <span class="spec">（按 HKD 折算顯示）</span>
+    </div>
+    <div class="table-wrap">
+      <table id="txTable">
+        <thead>
+          <tr>
+            <th>日期</th>
+            <th>類型</th>
+            <th>分類</th>
+            <th>渠道</th>
+            <th>店名</th>
+            <th>產品</th>
+            <th class="num">原幣金額</th>
+            <th class="num">匯率</th>
+            <th class="num">HKD 折算</th>
+            <th>備註</th>
+            <th>操作</th>
+          </tr>
+        </thead>
+        <tbody id="txTbody"></tbody>
+      </table>
+    </div>
+    <div id="emptyState" class="empty" style="display:none;">
+      <h3>還沒有交易紀錄</h3>
+      <p>新增第一筆交易，或載入示例資料看看列表效果。</p>
+    </div>
+  </div>
+</main>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(() => {
+  'use strict';
+
+  const DB_NAME = 'expense_tracker_db';
+  const DB_VERSION = 2;
+  const STORE = 'transactions';
+
+  const RATE_TO_HKD = {
+    HKD: 1, CNY: 1.08, JPY: 0.052, USD: 7.8, TWD: 0.24,
+    KRW: 0.0058, SGD: 5.8, GBP: 9.9, EUR: 8.4, THB: 0.22,
+    MYR: 1.7, AUD: 5.1, CAD: 5.7,
+  };
+
+  const CURRENCIES = [
+    { code: 'HKD', name: '港幣' },
+    { code: 'CNY', name: '人民幣' },
+    { code: 'JPY', name: '日圓' },
+    { code: 'USD', name: '美元' },
+    { code: 'TWD', name: '新台幣' },
+    { code: 'KRW', name: '韓元' },
+    { code: 'SGD', name: '新加坡元' },
+    { code: 'GBP', name: '英鎊' },
+    { code: 'EUR', name: '歐元' },
+    { code: 'THB', name: '泰銖' },
+    { code: 'MYR', name: '馬幣' },
+    { code: 'AUD', name: '澳元' },
+    { code: 'CAD', name: '加元' },
+  ];
+
+  const PLATFORM_LABEL = {
+    offline: '線下', taobao: '淘寶', tmall: '天貓', jd: '京東', pdd: '拼多多',
+    amazon: 'Amazon', shopee: 'Shopee', rakuten: '樂天', other_online: '其他網購',
+  };
+
+  // 支出兩級分類
+  const EXPENSE_CATEGORIES = {
+    '餐飲': ['三餐', '外賣', '零食', '飲料', '買菜'],
+    '居住': ['房租/房貸', '水電燃氣', '物業', '網絡'],
+    '交通': ['公交地鐵', '打車', '油費', '停車', '維修'],
+    '購物': ['日用品', '服飾', '數碼', '家居'],
+    '休閒娛樂': ['電影', '遊戲', '旅行', '聚會', '訂閱服務'],
+    '其他': ['醫療', '教育', '人情', '保險', '手續費'],
+  };
+
+  // 收入分類
+  const INCOME_CATEGORIES = {
+    '薪資': ['月薪', '獎金', '加班費'],
+    '投資': ['股息', '利息', '資本利得'],
+    '其他收入': ['兼職', '退款', '人情', '其他'],
+  };
+
+  const state = {
+    transactions: [],
+    filters: {
+      month: '', type: '', category: '', channel: '', currency: '', keyword: '',
+    },
+  };
+
+  function uuid() {
+    if (typeof crypto !== 'undefined' && crypto.randomUUID) return crypto.randomUUID();
+    return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => {
+      const r = Math.random() * 16 | 0;
+      const v = c === 'x' ? r : (r & 0x3 | 0x8);
+      return v.toString(16);
+    });
+  }
+  function nowISO() { return new Date().toISOString(); }
+  function todayISO() {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  }
+  function minorUnitOf(currency) {
+    return currency === 'JPY' || currency === 'KRW' ? 1 : 100;
+  }
+  function fmtMoney(minor, currency) {
+    const unit = minorUnitOf(currency);
+    const digits = unit === 1 ? 0 : 2;
+    const value = minor / unit;
+    try {
+      return new Intl.NumberFormat('zh-HK', {
+        style: 'currency', currency,
+        minimumFractionDigits: digits, maximumFractionDigits: digits,
+      }).format(value);
+    } catch {
+      return `${currency} ${value.toFixed(digits)}`;
+    }
+  }
+  function escapeHtml(s) {
+    return String(s ?? '').replace(/[&<>"']/g, c => ({
+      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+    }[c]));
+  }
+  function toast(msg) {
+    const el = document.getElementById('toast');
+    el.textContent = msg;
+    el.classList.add('show');
+    clearTimeout(toast._t);
+    toast._t = setTimeout(() => el.classList.remove('show'), 2200);
+  }
+
+  function openDB() {
+    return new Promise((resolve, reject) => {
+      const req = indexedDB.open(DB_NAME, DB_VERSION);
+      req.onupgradeneeded = (e) => {
+        const db = e.target.result;
+        if (!db.objectStoreNames.contains('transactions')) {
+          const s = db.createObjectStore('transactions', { keyPath: 'id' });
+          s.createIndex('date', 'date');
+          s.createIndex('month_key', 'month_key');
+          s.createIndex('year_key', 'year_key');
+          s.createIndex('type', 'type');
+          s.createIndex('base_currency', 'base_currency');
+          s.createIndex('platform', 'platform');
+          s.createIndex('original_currency', 'original_currency');
+        }
+        if (!db.objectStoreNames.contains('price_observations')) {
+          const s = db.createObjectStore('price_observations', { keyPath: 'id' });
+          s.createIndex('date', 'date');
+          s.createIndex('month_key', 'month_key');
+          s.createIndex('year_key', 'year_key');
+          s.createIndex('product_id', 'product_id');
+          s.createIndex('store_id', 'store_id');
+          s.createIndex('country_code', 'country_code');
+          s.createIndex('original_currency', 'original_currency');
+        }
+        if (!db.objectStoreNames.contains('products')) {
+          const s = db.createObjectStore('products', { keyPath: 'id' });
+          s.createIndex('name', 'name');
+        }
+        if (!db.objectStoreNames.contains('stores')) {
+          const s = db.createObjectStore('stores', { keyPath: 'id' });
+          s.createIndex('name', 'name');
+        }
+      };
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+  }
+
+  function getAll(db, storeName) {
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(storeName, 'readonly');
+      const req = tx.objectStore(storeName).getAll();
+      req.onsuccess = () => resolve(req.result || []);
+      req.onerror = () => reject(req.error);
+    });
+  }
+
+  function put(db, storeName, row) {
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(storeName, 'readwrite');
+      tx.objectStore(storeName).put(row);
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+    });
+  }
+
+  function rateFor(currency) {
+    return RATE_TO_HKD[currency] || 1;
+  }
+  function toBaseMinor(originalMinor, currency, rate) {
+    const origMajor = originalMinor / minorUnitOf(currency);
+    const baseMajor = origMajor * (rate || rateFor(currency));
+    return Math.round(baseMajor * 100);
+  }
+
+  function initSelects() {
+    const curSel = document.getElementById('fCurrency');
+    curSel.innerHTML = CURRENCIES.map(c =>
+      `<option value="${c.code}">${c.code} - ${c.name}</option>`).join('');
+    curSel.value = 'HKD';
+
+    document.getElementById('fDate').value = todayISO();
+
+    const filterCur = document.getElementById('filterCurrency');
+    filterCur.innerHTML = '<option value="">全部</option>' +
+      CURRENCIES.map(c => `<option value="${c.code}">${c.code}</option>`).join('');
+
+    document.getElementById('filterMonth').value = '';
+  }
+
+  // ---------- 類型與分類聯動 ----------
+  function getCategoryTree(type) {
+    return type === 'income' ? INCOME_CATEGORIES : EXPENSE_CATEGORIES;
+  }
+
+  function initCategoryOptions(type) {
+    const tree = getCategoryTree(type);
+    const catSel = document.getElementById('fCategory');
+    const subSel = document.getElementById('fSubcategory');
+    const label = document.getElementById('fCategoryLabel');
+
+    label.innerHTML = (type === 'income' ? '收入分類' : '支出類型') + ' <span class="req">*</span>';
+
+    const categories = Object.keys(tree);
+    catSel.innerHTML = categories.map(c =>
+      `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('');
+
+    syncSubcategories();
+  }
+
+  function syncSubcategories() {
+    const type = document.getElementById('fType').value;
+    const tree = getCategoryTree(type);
+    const cat = document.getElementById('fCategory').value;
+    const subSel = document.getElementById('fSubcategory');
+    const subs = tree[cat] || [];
+    subSel.innerHTML = subs.map(s =>
+      `<option value="${escapeHtml(s)}">${escapeHtml(s)}</option>`).join('');
+  }
+
+  function bindCategoryEvents() {
+    document.getElementById('fCategory').addEventListener('change', syncSubcategories);
+  }
+
+  function bindTypeSeg() {
+    const seg = document.getElementById('typeSeg');
+    const hidden = document.getElementById('fType');
+    seg.addEventListener('click', (e) => {
+      const btn = e.target.closest('button[data-type]');
+      if (!btn) return;
+      seg.querySelectorAll('button').forEach(b => b.classList.toggle('active', b === btn));
+      hidden.value = btn.dataset.type;
+      initCategoryOptions(btn.dataset.type);
+    });
+  }
+
+  // ---------- 渠道 ↔ 平台 ----------
+  function syncPlatformByChannel() {
+    const channel = document.getElementById('fChannel');
+    const platform = document.getElementById('fPlatform');
+    const offlineOption = platform.querySelector('option[value="offline"]');
+
+    if (channel.value === 'offline') {
+      if (offlineOption) offlineOption.disabled = false;
+      platform.value = 'offline';
+      platform.disabled = true;
+      platform.title = '線下交易不需選擇平台';
+    } else {
+      platform.disabled = false;
+      platform.title = '';
+      if (offlineOption) offlineOption.disabled = true;
+      if (platform.value === 'offline') platform.value = 'taobao';
+    }
+  }
+
+  function bindChannelPlatform() {
+    const channel = document.getElementById('fChannel');
+    const platform = document.getElementById('fPlatform');
+    channel.addEventListener('change', syncPlatformByChannel);
+    platform.addEventListener('change', () => {
+      if (channel.value === 'online' && platform.value === 'offline') {
+        platform.value = 'taobao';
+      }
+    });
+    syncPlatformByChannel();
+  }
+
+  function bindPreview() {
+    const amount = document.getElementById('fAmount');
+    const currency = document.getElementById('fCurrency');
+    const rate = document.getElementById('fRate');
+    const preview = document.getElementById('fBasePreview');
+    const hint = document.getElementById('calcHint');
+
+    function update() {
+      const cur = currency.value;
+      const autoRate = rateFor(cur);
+      const amt = parseFloat(amount.value);
+      const usedRate = parseFloat(rate.value) || autoRate;
+      if (!isFinite(amt) || amt < 0) {
+        preview.value = '';
+        hint.innerHTML = 'HKD 折算：—';
+        return;
+      }
+      const origMinor = Math.round(amt * minorUnitOf(cur));
+      const baseMinor = toBaseMinor(origMinor, cur, usedRate);
+      const baseStr = fmtMoney(baseMinor, 'HKD');
+      preview.value = baseStr;
+      hint.innerHTML = `HKD 折算：<strong>${escapeHtml(baseStr)}</strong>（匯率 ${usedRate}）`;
+    }
+
+    amount.addEventListener('input', update);
+    currency.addEventListener('change', () => {
+      rate.value = '';
+      rate.placeholder = `自動 ${rateFor(currency.value)}`;
+      update();
+    });
+    rate.addEventListener('input', update);
+    update();
+  }
+
+  async function handleSubmit(e) {
+    e.preventDefault();
+
+    const date = document.getElementById('fDate').value;
+    const type = document.getElementById('fType').value;
+    let channel = document.getElementById('fChannel').value;
+    let platform = document.getElementById('fPlatform').value;
+    const storeName = document.getElementById('fStore').value.trim();
+    const productName = document.getElementById('fProduct').value.trim();
+    const currency = document.getElementById('fCurrency').value;
+    const amountMajor = parseFloat(document.getElementById('fAmount').value);
+    const rateInput = parseFloat(document.getElementById('fRate').value);
+    const note = document.getElementById('fNote').value.trim();
+    const category = document.getElementById('fCategory').value;
+    const subcategory = document.getElementById('fSubcategory').value;
+    const productUrl = document.getElementById('fUrl').value.trim();
+    const shippingMajor = parseFloat(document.getElementById('fShipping').value) || 0;
+    const qty = parseInt(document.getElementById('fQty').value, 10) || 1;
+
+    if (!date || !storeName || !currency || !category || !isFinite(amountMajor) || amountMajor < 0) {
+      toast('請填寫所有必填欄位');
+      return;
+    }
+
+    if (channel === 'offline') {
+      platform = 'offline';
+    } else if (platform === 'offline') {
+      platform = 'taobao';
+    }
+
+    const rate = isFinite(rateInput) && rateInput > 0 ? rateInput : rateFor(currency);
+    const unit = minorUnitOf(currency);
+
+    const originalMinor = Math.round(amountMajor * unit);
+    const shippingMinor = Math.round(shippingMajor * unit);
+    const baseMinor = toBaseMinor(originalMinor, currency, rate);
+
+    const [y, m] = date.split('-');
+
+    const tx = {
+      id: uuid(),
+      date,
+      month_key: `${y}-${m}`,
+      year_key: y,
+      type,
+      category,
+      subcategory,
+      channel,
+      platform,
+      store_name: storeName,
+      product_name: productName,
+      original_currency: currency,
+      original_amount_minor: originalMinor,
+      exchange_rate: rate,
+      exchange_rate_date: date,
+      base_currency: 'HKD',
+      base_amount_minor: baseMinor,
+      shipping_fee_minor: shippingMinor,
+      quantity: qty,
+      product_url: productUrl,
+      note,
+      created_at: nowISO(),
+      updated_at: nowISO(),
+      deleted_at: null,
+    };
+
+    const db = await openDB();
+    await put(db, STORE, tx);
+    db.close();
+
+    toast('已儲存交易');
+    document.getElementById('txForm').reset();
+    initSelects();
+    document.getElementById('fType').value = 'expense';
+    document.querySelectorAll('#typeSeg button').forEach(b =>
+      b.classList.toggle('active', b.dataset.type === 'expense'));
+    document.getElementById('fChannel').value = 'offline';
+    document.getElementById('fPlatform').value = 'offline';
+    syncPlatformByChannel();
+    initCategoryOptions('expense');
+    bindPreviewReset();
+    await refresh();
+  }
+
+  function bindPreviewReset() {
+    const currency = document.getElementById('fCurrency');
+    const rate = document.getElementById('fRate');
+    const preview = document.getElementById('fBasePreview');
+    const hint = document.getElementById('calcHint');
+    rate.placeholder = `自動 ${rateFor(currency.value)}`;
+    preview.value = '';
+    hint.innerHTML = 'HKD 折算：—';
+  }
+
+  function bindFilters() {
+    document.getElementById('filterMonth').addEventListener('change', (e) => {
+      state.filters.month = e.target.value; renderTable();
+    });
+    document.getElementById('filterType').addEventListener('change', (e) => {
+      state.filters.type = e.target.value;
+      renderFilterCategories();
+      renderTable();
+    });
+    document.getElementById('filterCategory').addEventListener('change', (e) => {
+      state.filters.category = e.target.value; renderTable();
+    });
+    document.getElementById('filterChannel').addEventListener('change', (e) => {
+      state.filters.channel = e.target.value; renderTable();
+    });
+    document.getElementById('filterCurrency').addEventListener('change', (e) => {
+      state.filters.currency = e.target.value; renderTable();
+    });
+    document.getElementById('filterKeyword').addEventListener('input', (e) => {
+      state.filters.keyword = e.target.value.trim().toLowerCase(); renderTable();
+    });
+    document.getElementById('clearFiltersBtn').addEventListener('click', () => {
+      state.filters = { month: '', type: '', category: '', channel: '', currency: '', keyword: '' };
+      document.getElementById('filterMonth').value = '';
+      document.getElementById('filterType').value = '';
+      document.getElementById('filterCategory').value = '';
+      document.getElementById('filterChannel').value = '';
+      document.getElementById('filterCurrency').value = '';
+      document.getElementById('filterKeyword').value = '';
+      renderFilterCategories();
+      renderTable();
+    });
+  }
+
+  function applyFilters() {
+    const f = state.filters;
+    return state.transactions.filter(t => {
+      if (t.deleted_at) return false;
+      if (f.month && t.month_key !== f.month) return false;
+      if (f.type && t.type !== f.type) return false;
+      const cat = t.category || '未分類';
+      if (f.category && cat !== f.category) return false;
+      if (f.channel && t.channel !== f.channel) return false;
+      if (f.currency && t.original_currency !== f.currency) return false;
+      if (f.keyword) {
+        const hay = `${t.store_name || ''} ${t.product_name || ''} ${t.note || ''} ${t.platform || ''} ${cat} ${t.subcategory || ''}`.toLowerCase();
+        if (!hay.includes(f.keyword)) return false;
+      }
+      return true;
+    });
+  }
+
+  function renderFilterCategories() {
+    const sel = document.getElementById('filterCategory');
+    const current = state.filters.category;
+    const active = state.transactions.filter(t => {
+      if (t.deleted_at) return false;
+      if (state.filters.type && t.type !== state.filters.type) return false;
+      return true;
+    });
+
+    const set = new Set();
+    active.forEach(t => set.add(t.category || '未分類'));
+    if (set.size === 0 && state.filters.type !== 'income') {
+      Object.keys(EXPENSE_CATEGORIES).forEach(c => set.add(c));
+    }
+
+    const list = Array.from(set).sort((a, b) => a.localeCompare(b, 'zh-Hant'));
+    sel.innerHTML = '<option value="">全部</option>' +
+      list.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('');
+    sel.value = list.includes(current) ? current : '';
+    state.filters.category = sel.value;
+  }
+
+  function renderTable() {
+    const rows = applyFilters().sort((a, b) =>
+      (b.date || '').localeCompare(a.date || '') ||
+      (b.created_at || '').localeCompare(a.created_at || ''));
+
+    const tbody = document.getElementById('txTbody');
+    const empty = document.getElementById('emptyState');
+    const table = document.getElementById('txTable');
+    const summary = document.getElementById('summary');
+
+    if (rows.length === 0) {
+      tbody.innerHTML = '';
+      table.style.display = 'none';
+      empty.style.display = '';
+      summary.style.display = 'none';
+      return;
+    }
+    table.style.display = '';
+    empty.style.display = 'none';
+    summary.style.display = '';
+
+    let incomeBase = 0, expenseBase = 0;
+    for (const t of rows) {
+      const b = t.base_amount_minor || 0;
+      if (t.type === 'income') incomeBase += b;
+      else expenseBase += b;
+    }
+    const netBase = incomeBase - expenseBase;
+
+    document.getElementById('sumCount').textContent = `${rows.length} 筆`;
+    document.getElementById('sumIncome').textContent = fmtMoney(incomeBase, 'HKD');
+    document.getElementById('sumExpense').textContent = fmtMoney(expenseBase, 'HKD');
+    document.getElementById('sumNet').textContent = fmtMoney(netBase, 'HKD');
+
+    tbody.innerHTML = rows.map(t => {
+      const isIncome = t.type === 'income';
+      const typeBadge = isIncome
+        ? '<span class="badge badge-type-income">收入</span>'
+        : '<span class="badge badge-type-expense">支出</span>';
+      const amtClass = isIncome ? 'amt-income' : 'amt-expense';
+
+      const platformLabel = PLATFORM_LABEL[t.platform] || t.platform || '';
+      const isOnline = t.channel === 'online' || (t.platform && t.platform !== 'offline');
+      const channelText = isOnline
+        ? ((platformLabel && platformLabel !== '線下') ? `網購 · ${platformLabel}` : '網購')
+        : '線下';
+
+      const cat = t.category || '未分類';
+      const sub = t.subcategory ? ` · ${t.subcategory}` : '';
+      const catHtml = `<span class="badge badge-category">${escapeHtml(cat)}</span><span class="spec">${escapeHtml(sub)}</span>`;
+
+      const orig = fmtMoney(t.original_amount_minor, t.original_currency);
+      const base = fmtMoney(t.base_amount_minor, t.base_currency || 'HKD');
+      const sign = isIncome ? '+' : '−';
+      const rateStr = Number(t.exchange_rate).toFixed(4).replace(/0+$/, '').replace(/\.$/, '');
+
+      const productCell = t.product_name ? escapeHtml(t.product_name) : '<span class="spec">—</span>';
+      const noteCell = t.note ? escapeHtml(t.note) : '<span class="spec">—</span>';
+
+      return `
+        <tr>
+          <td>${escapeHtml(t.date)}</td>
+          <td>${typeBadge}</td>
+          <td>${catHtml}</td>
+          <td>${escapeHtml(channelText)}</td>
+          <td>${escapeHtml(t.store_name)}</td>
+          <td>${productCell}</td>
+          <td class="num ${amtClass}">${sign}${escapeHtml(orig)}</td>
+          <td class="num">${escapeHtml(rateStr)}</td>
+          <td class="num ${amtClass}">${sign}${escapeHtml(base)}</td>
+          <td>${noteCell}</td>
+          <td><button class="btn btn-sm btn-danger" data-del="${escapeHtml(t.id)}">刪除</button></td>
+        </tr>
+      `;
+    }).join('');
+  }
+
+  async function handleDelete(id) {
+    if (!confirm('確定刪除這筆交易？')) return;
+    const db = await openDB();
+    const tx = await new Promise((resolve, reject) => {
+      const t = db.transaction(STORE, 'readonly');
+      const req = t.objectStore(STORE).get(id);
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+    if (!tx) { db.close(); return; }
+    tx.deleted_at = nowISO();
+    tx.updated_at = nowISO();
+    await put(db, STORE, tx);
+    db.close();
+    toast('已刪除');
+    await refresh();
+  }
+
+  async function loadSampleData() {
+    const db = await openDB();
+
+    // 含分類的示例資料
+    const samples = [
+      { date: '2026-12-01', type: 'expense', category: '餐飲', subcategory: '買菜', channel: 'offline', platform: 'offline', store: '惠康', product: '牛奶', cur: 'HKD', amount: 28.00, note: '' },
+      { date: '2026-12-03', type: 'expense', category: '購物', subcategory: '數碼', channel: 'online', platform: 'taobao', store: 'XX旗艦店', product: '藍牙耳機', cur: 'CNY', amount: 199.00, note: '出差前買' },
+      { date: '2026-12-05', type: 'expense', category: '餐飲', subcategory: '三餐', channel: 'offline', platform: 'offline', store: '茶餐廳', product: '', cur: 'HKD', amount: 85.50, note: '午餐' },
+      { date: '2026-12-06', type: 'expense', category: '休閒娛樂', subcategory: '電影', channel: 'offline', platform: 'offline', store: '戲院', product: '電影票', cur: 'HKD', amount: 120.00, note: '' },
+      { date: '2026-12-08', type: 'expense', category: '其他', subcategory: '醫療', channel: 'offline', platform: 'offline', store: '大國藥妝', product: '維他命', cur: 'JPY', amount: 1500, note: '日本出差' },
+      { date: '2026-12-09', type: 'expense', category: '交通', subcategory: '打車', channel: 'offline', platform: 'offline', store: 'Uber', product: '', cur: 'HKD', amount: 85.00, note: '' },
+      { date: '2026-12-10', type: 'income', category: '薪資', subcategory: '月薪', channel: 'offline', platform: 'offline', store: '公司', product: '薪水', cur: 'HKD', amount: 30000, note: '12月' },
+      { date: '2026-12-12', type: 'expense', category: '居住', subcategory: '水電燃氣', channel: 'offline', platform: 'offline', store: '中電', product: '電費', cur: 'HKD', amount: 450.00, note: '' },
+      { date: '2026-12-14', type: 'expense', category: '休閒娛樂', subcategory: '訂閱服務', channel: 'online', platform: 'other_online', store: 'Netflix', product: '月費', cur: 'HKD', amount: 78.00, note: '' },
+      { date: '2026-12-15', type: 'expense', category: '購物', subcategory: '數碼', channel: 'online', platform: 'amazon', store: 'Amazon', product: '鍵盤', cur: 'USD', amount: 49.99, note: '' },
+      { date: '2026-12-18', type: 'expense', category: '餐飲', subcategory: '零食', channel: 'offline', platform: 'offline', store: '7-11', product: '', cur: 'HKD', amount: 25.00, note: '' },
+      { date: '2026-12-20', type: 'expense', category: '購物', subcategory: '數碼', channel: 'online', platform: 'jd', store: '京東自營', product: '充電線', cur: 'CNY', amount: 39.90, note: '' },
+      { date: '2026-11-20', type: 'expense', category: '購物', subcategory: '日用品', channel: 'offline', platform: 'offline', store: '日本藥妝', product: '面膜', cur: 'JPY', amount: 2000, note: '' },
+      { date: '2026-11-25', type: 'income', category: '薪資', subcategory: '月薪', channel: 'offline', platform: 'offline', store: '公司', product: '薪水', cur: 'HKD', amount: 30000, note: '11月' },
+      { date: '2026-10-12', type: 'expense', category: '其他', subcategory: '教育', channel: 'offline', platform: 'offline', store: '書店', product: '書', cur: 'HKD', amount: 150.00, note: '' },
+      { date: '2026-10-15', type: 'expense', category: '購物', subcategory: '數碼', channel: 'online', platform: 'shopee', store: 'Shopee 賣家', product: '手機殼', cur: 'TWD', amount: 350, note: '' },
+    ];
+
+    const existing = await getAll(db, STORE);
+    const existingMap = new Map(existing.map(t => [
+      `${t.date}|${t.store_name}|${t.product_name}|${t.original_currency}|${t.original_amount_minor}`,
+      t,
+    ]));
+
+    let inserted = 0, backfilled = 0;
+    for (const s of samples) {
+      const unit = minorUnitOf(s.cur);
+      const origMinor = Math.round(s.amount * unit);
+      const key = `${s.date}|${s.store}|${s.product}|${s.cur}|${origMinor}`;
+
+      if (existingMap.has(key)) {
+        // 舊示例資料若沒有分類，回填分類
+        const old = existingMap.get(key);
+        if (!old.deleted_at && (!old.category || !old.subcategory)) {
+          old.category = s.category;
+          old.subcategory = s.subcategory;
+          old.updated_at = nowISO();
+          await put(db, STORE, old);
+          backfilled++;
+        }
+        continue;
+      }
+
+      const rate = rateFor(s.cur);
+      const baseMinor = toBaseMinor(origMinor, s.cur, rate);
+      const [y, m] = s.date.split('-');
+
+      const tx = {
+        id: uuid(),
+        date: s.date,
+        month_key: `${y}-${m}`,
+        year_key: y,
+        type: s.type,
+        category: s.category,
+        subcategory: s.subcategory,
+        channel: s.channel,
+        platform: s.platform,
+        store_name: s.store,
+        product_name: s.product,
+        original_currency: s.cur,
+        original_amount_minor: origMinor,
+        exchange_rate: rate,
+        exchange_rate_date: s.date,
+        base_currency: 'HKD',
+        base_amount_minor: baseMinor,
+        shipping_fee_minor: 0,
+        quantity: 1,
+        product_url: '',
+        note: s.note,
+        created_at: nowISO(),
+        updated_at: nowISO(),
+        deleted_at: null,
+      };
+      await put(db, STORE, tx);
+      inserted++;
+    }
+
+    db.close();
+    if (inserted || backfilled) {
+      toast(`示例資料：新增 ${inserted} 筆，補分類 ${backfilled} 筆`);
+    } else {
+      toast('示例資料已存在，未重複載入');
+    }
+    await refresh();
+  }
+
+  function renderDatalists() {
+    const active = state.transactions.filter(t => !t.deleted_at);
+    const stores = Array.from(new Set(active.map(t => t.store_name).filter(Boolean))).sort();
+    const products = Array.from(new Set(active.map(t => t.product_name).filter(Boolean))).sort();
+
+    document.getElementById('storeList').innerHTML =
+      stores.map(s => `<option value="${escapeHtml(s)}">`).join('');
+    document.getElementById('productList').innerHTML =
+      products.map(p => `<option value="${escapeHtml(p)}">`).join('');
+  }
+
+  async function refresh() {
+    const db = await openDB();
+    state.transactions = await getAll(db, STORE);
+    db.close();
+    renderDatalists();
+    renderFilterCategories();
+    renderTable();
+  }
+
+  function bindEvents() {
+    document.getElementById('txForm').addEventListener('submit', handleSubmit);
+    bindTypeSeg();
+    bindCategoryEvents();
+    bindChannelPlatform();
+    bindPreview();
+    bindFilters();
+
+    document.getElementById('toggleFormBtn').addEventListener('click', () => {
+      const card = document.getElementById('formCard');
+      const btn = document.getElementById('toggleFormBtn');
+      const hidden = card.style.display === 'none';
+      card.style.display = hidden ? '' : 'none';
+      btn.textContent = hidden ? '收合表單' : '展開表單';
+    });
+
+    document.getElementById('loadSampleBtn').addEventListener('click', async () => {
+      try { await loadSampleData(); }
+      catch (e) { console.error(e); toast('載入示例資料失敗'); }
+    });
+
+    document.getElementById('txTbody').addEventListener('click', (e) => {
+      const btn = e.target.closest('button[data-del]');
+      if (btn) handleDelete(btn.dataset.del);
+    });
+
+    document.getElementById('txForm').addEventListener('reset', () => {
+      setTimeout(() => {
+        initSelects();
+        document.getElementById('fType').value = 'expense';
+        document.querySelectorAll('#typeSeg button').forEach(b =>
+          b.classList.toggle('active', b.dataset.type === 'expense'));
+        document.getElementById('fChannel').value = 'offline';
+        document.getElementById('fPlatform').value = 'offline';
+        syncPlatformByChannel();
+        initCategoryOptions('expense');
+        bindPreviewReset();
+      }, 0);
+    });
+  }
+
+  async function init() {
+    initSelects();
+    initCategoryOptions('expense');
+    bindEvents();
+    try {
+      await refresh();
+    } catch (e) {
+      console.error(e);
+      toast('讀取本地資料失敗');
+    }
+  }
+
+  document.addEventListener('DOMContentLoaded', init);
+})();
+</script>
+</body>
+</html>

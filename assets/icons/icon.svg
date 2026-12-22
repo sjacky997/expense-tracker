@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192" width="192" height="192" role="img" aria-label="記帳本">
+  <rect width="192" height="192" rx="42" fill="#2563eb"/>
+  <g fill="none" stroke="#ffffff" stroke-width="10" stroke-linecap="round" stroke-linejoin="round">
+    <rect x="52" y="44" width="88" height="104" rx="12"/>
+    <path d="M72 74h48"/>
+    <path d="M72 98h28"/>
+    <path d="M72 122h20"/>
+  </g>
+  <circle cx="128" cy="122" r="14" fill="#16a34a" stroke="#ffffff" stroke-width="6"/>
+</svg>

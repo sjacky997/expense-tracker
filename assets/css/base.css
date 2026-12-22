@@ -1,0 +1,467 @@
+/* =========================================================
+ * base.css — 基礎層
+ * ---------------------------------------------------------
+ * 職責：
+ *   1. 設計 tokens（顏色、間距、圓角、陰影、字體）
+ *   2. reset / normalize
+ *   3. 基礎排版（body、標題、段落、連結）
+ *   4. 表單元素基礎外觀
+ *   5. 滾動條、選取文字、焦點樣式
+ *   6. 少量工具類
+ *
+ * 不含：
+ *   - 頁面框架（topbar、container、nav）→ layout.css
+ *   - 元件（按鈕、卡片、表格、badge、toast）→ components.css
+ *   - 圖表容器 → charts.css
+ * ========================================================= */
+
+/* ---------- 1. Design Tokens ---------- */
+:root {
+  /* 顏色：表面與文字 */
+  --bg: #f6f7f9;
+  --surface: #ffffff;
+  --surface-2: #fafbfc;
+  --border: #e3e6ea;
+  --border-strong: #cfd4da;
+  --text: #1f2328;
+  --muted: #6b7280;
+  --muted-2: #9ca3af;
+
+  /* 顏色：品牌與語義 */
+  --primary: #2563eb;
+  --primary-hover: #1d4ed8;
+  --primary-soft: #e8f0fe;
+
+  --income: #16a34a;
+  --income-soft: #dcfce7;
+
+  --expense: #dc2626;
+  --expense-soft: #fee2e2;
+
+  --warning: #d97706;
+  --warning-soft: #fef3c7;
+
+  --info: #0891b2;
+  --info-soft: #cffafe;
+
+  /* 顏色：深色背景（toast 等） */
+  --dark: #111827;
+  --dark-soft: #1f2937;
+
+  /* 圓角 */
+  --radius-sm: 6px;
+  --radius: 12px;
+  --radius-lg: 16px;
+  --radius-pill: 999px;
+
+  /* 陰影 */
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, .04);
+  --shadow: 0 1px 2px rgba(0, 0, 0, .04), 0 4px 12px rgba(0, 0, 0, .04);
+  --shadow-lg: 0 4px 8px rgba(0, 0, 0, .06), 0 12px 24px rgba(0, 0, 0, .08);
+
+  /* 間距 */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+
+  /* 字體 */
+  --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI",
+               "PingFang HK", "PingFang TC", "Microsoft JhengHei",
+               "Noto Sans TC", sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo,
+               Consolas, "Liberation Mono", monospace;
+
+  /* 字級 */
+  --text-xs: 11px;
+  --text-sm: 12px;
+  --text-base: 13px;
+  --text-md: 14px;
+  --text-lg: 16px;
+  --text-xl: 20px;
+  --text-2xl: 24px;
+
+  /* 行高 */
+  --leading-tight: 1.3;
+  --leading-normal: 1.5;
+  --leading-relaxed: 1.7;
+
+  /* 層級 */
+  --z-topbar: 10;
+  --z-dropdown: 20;
+  --z-modal: 40;
+  --z-toast: 50;
+
+  /* 過渡 */
+  --transition-fast: 120ms ease;
+  --transition: 200ms ease;
+
+  /* 佈局 */
+  --topbar-height: 56px;
+  --container-max: 1120px;
+}
+
+/* ---------- 2. Reset / Normalize ---------- */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  min-height: 100vh;
+  font-family: var(--font-sans);
+  font-size: var(--text-md);
+  line-height: var(--leading-normal);
+  color: var(--text);
+  background: var(--bg);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+
+/* 移除預設列表樣式（需要時自行加回） */
+ul,
+ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* 標題與段落重置 */
+h1, h2, h3, h4, h5, h6 {
+  margin: 0;
+  font-weight: 600;
+  line-height: var(--leading-tight);
+  color: var(--text);
+}
+
+p {
+  margin: 0;
+}
+
+/* 圖片與多媒體 */
+img,
+picture,
+video,
+canvas,
+svg {
+  display: block;
+  max-width: 100%;
+}
+
+svg {
+  fill: currentColor;
+}
+
+/* 表格基礎 */
+table {
+  border-collapse: collapse;
+  border-spacing: 0;
+  width: 100%;
+}
+
+/* 表單元素繼承字體 */
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+  margin: 0;
+}
+
+/* 按鈕重置 */
+button {
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+}
+
+button:disabled {
+  cursor: not-allowed;
+  opacity: .55;
+}
+
+/* 連結 */
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+a:hover {
+  color: var(--primary);
+}
+
+/* 隱藏屬性 */
+[hidden] {
+  display: none !important;
+}
+
+/* ---------- 3. 選取與焦點 ---------- */
+::selection {
+  background: var(--primary-soft);
+  color: var(--primary);
+}
+
+:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+  border-radius: var(--radius-sm);
+}
+
+/* 移除滑鼠點擊時的 focus 外框（保留鍵盤 focus-visible） */
+:focus:not(:focus-visible) {
+  outline: none;
+}
+
+/* ---------- 4. 表單元素基礎外觀 ---------- */
+input[type="text"],
+input[type="number"],
+input[type="date"],
+input[type="month"],
+input[type="url"],
+input[type="email"],
+input[type="password"],
+input[type="search"],
+select,
+textarea {
+  height: 34px;
+  padding: 0 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  font-size: var(--text-base);
+  color: var(--text);
+  transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
+}
+
+textarea {
+  height: auto;
+  padding: 8px 10px;
+  resize: vertical;
+  line-height: var(--leading-normal);
+}
+
+input:hover,
+select:hover,
+textarea:hover {
+  border-color: var(--border-strong);
+}
+
+input:focus,
+select:focus,
+textarea:focus {
+  outline: none;
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px var(--primary-soft);
+}
+
+input::placeholder,
+textarea::placeholder {
+  color: var(--muted-2);
+}
+
+input:disabled,
+select:disabled,
+textarea:disabled {
+  background: var(--surface-2);
+  color: var(--muted);
+  cursor: not-allowed;
+}
+
+/* 唯讀輸入 */
+input[readonly] {
+  background: var(--surface-2);
+  color: var(--muted);
+}
+
+/* 移除 number 輸入的上下箭頭（可選；如需要保留可刪除此段） */
+input[type="number"]::-webkit-outer-spin-button,
+input[type="number"]::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+input[type="number"] {
+  -moz-appearance: textfield;
+  appearance: textfield;
+}
+
+/* 日期/月份選擇器圖示對齊 */
+input[type="date"],
+input[type="month"] {
+  cursor: pointer;
+}
+
+/* checkbox / radio 基礎 */
+input[type="checkbox"],
+input[type="radio"] {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--primary);
+  cursor: pointer;
+}
+
+/* 欄位容器（可選工具類） */
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.field > label {
+  font-size: var(--text-sm);
+  color: var(--muted);
+  font-weight: 500;
+}
+
+/* ---------- 5. 滾動條（WebKit） ---------- */
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #d1d5db;
+  border-radius: var(--radius-pill);
+  border: 2px solid var(--bg);
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #9ca3af;
+}
+
+/* Firefox */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: #d1d5db transparent;
+}
+
+/* ---------- 6. 排版基礎 ---------- */
+small {
+  font-size: var(--text-sm);
+  color: var(--muted);
+}
+
+code,
+pre,
+kbd {
+  font-family: var(--font-mono);
+  font-size: var(--text-base);
+}
+
+code {
+  padding: 1px 4px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+}
+
+hr {
+  border: 0;
+  border-top: 1px solid var(--border);
+  margin: var(--space-4) 0;
+}
+
+strong,
+b {
+  font-weight: 700;
+}
+
+/* ---------- 7. 工具類 ---------- */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.text-muted { color: var(--muted); }
+.text-xs { font-size: var(--text-xs); }
+.text-sm { font-size: var(--text-sm); }
+.text-lg { font-size: var(--text-lg); }
+.text-xl { font-size: var(--text-xl); }
+
+.font-mono { font-family: var(--font-mono); }
+.tabular { font-variant-numeric: tabular-nums; }
+
+.text-right { text-align: right; }
+.text-center { text-align: center; }
+
+.mt-1 { margin-top: var(--space-1); }
+.mt-2 { margin-top: var(--space-2); }
+.mt-3 { margin-top: var(--space-3); }
+.mt-4 { margin-top: var(--space-4); }
+.mb-1 { margin-bottom: var(--space-1); }
+.mb-2 { margin-bottom: var(--space-2); }
+.mb-3 { margin-bottom: var(--space-3); }
+.mb-4 { margin-bottom: var(--space-4); }
+
+.flex { display: flex; }
+.flex-col { flex-direction: column; }
+.items-center { align-items: center; }
+.justify-between { justify-content: space-between; }
+.gap-1 { gap: var(--space-1); }
+.gap-2 { gap: var(--space-2); }
+.gap-3 { gap: var(--space-3); }
+.gap-4 { gap: var(--space-4); }
+
+.hidden { display: none !important; }
+
+/* ---------- 8. 響應式基礎 ---------- */
+@media (max-width: 720px) {
+  body {
+    font-size: var(--text-base);
+  }
+}
+
+/* ---------- 9. 減少動態偏好 ---------- */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* ---------- 10. 列印基礎 ---------- */
+@media print {
+  body {
+    background: #fff;
+    color: #000;
+  }
+
+  .topbar,
+  .toast,
+  .btn {
+    display: none !important;
+  }
+}

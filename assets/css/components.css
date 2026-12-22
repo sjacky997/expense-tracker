@@ -1,0 +1,555 @@
+/* =========================================================
+ * components.css — 可重用 UI 元件層
+ * ---------------------------------------------------------
+ * 職責：
+ *   1. 按鈕 .btn 家族
+ *   2. 卡片 .card 家族（含摘要卡片、危險區塊）
+ *   3. Segmented control .seg
+ *   4. Badge .badge 家族
+ *   5. 表格 .table-wrap、table、th、td
+ *   6. 摘要列 .row-summary 的視覺
+ *   7. 空狀態 .empty
+ *   8. Toast .toast
+ *   9. Modal .modal-backdrop、.modal
+ *  10. 其他小型元件：.calc-hint、.spec、.diff-*、.amt-*、
+ *      .rate-form、.file-input-wrap、.info-item
+ *
+ * 不含：
+ *   - tokens / reset / 表單基礎 → base.css
+ *   - topbar / container / grid / page-head → layout.css
+ *   - 圖表容器（.chart-card、.chart-head、.chart-wrap）→ charts.css
+ * ========================================================= */
+
+/* ---------- 1. 按鈕 ---------- */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: var(--text-base);
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: border-color var(--transition-fast),
+              color var(--transition-fast),
+              background var(--transition-fast),
+              opacity var(--transition-fast);
+}
+
+.btn:hover {
+  border-color: var(--primary);
+  color: var(--primary);
+}
+
+.btn:active {
+  transform: translateY(1px);
+}
+
+.btn:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.btn-primary {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: #fff;
+}
+
+.btn-primary:hover {
+  background: var(--primary-hover);
+  border-color: var(--primary-hover);
+  color: #fff;
+  opacity: .96;
+}
+
+.btn-danger {
+  color: var(--expense);
+}
+
+.btn-danger:hover {
+  border-color: var(--expense);
+  color: var(--expense);
+  background: var(--expense-soft);
+}
+
+.btn-sm {
+  height: 28px;
+  padding: 0 8px;
+  font-size: var(--text-sm);
+  border-radius: 6px;
+}
+
+.btn-block {
+  width: 100%;
+}
+
+.btn:disabled {
+  cursor: not-allowed;
+  opacity: .55;
+}
+
+/* ---------- 2. 卡片 ---------- */
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: var(--space-4);
+  box-shadow: var(--shadow);
+  margin-bottom: var(--space-4);
+}
+
+.card h2 {
+  font-size: 15px;
+  font-weight: 600;
+  margin: 0 0 4px;
+  color: var(--text);
+}
+
+.card .sub {
+  font-size: var(--text-sm);
+  color: var(--muted);
+  margin: 0 0 var(--space-4);
+}
+
+.card .sub code {
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  padding: 1px 4px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+}
+
+/* 摘要卡片內容 */
+.card .label {
+  font-size: var(--text-sm);
+  color: var(--muted);
+  font-weight: 500;
+}
+
+.card .value {
+  font-size: var(--text-2xl);
+  font-weight: 700;
+  margin-top: 4px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+}
+
+.card.income .value { color: var(--income); }
+.card.expense .value { color: var(--expense); }
+.card.net .value { color: var(--primary); }
+
+/* 危險區塊變體 */
+.card.danger-zone {
+  border-color: #fecaca;
+}
+
+.card.danger-zone h2 {
+  color: var(--expense);
+}
+
+/* ---------- 3. Segmented control ---------- */
+.seg {
+  display: inline-flex;
+  align-items: center;
+  height: 34px;
+  padding: 2px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+
+.seg button {
+  height: 28px;
+  padding: 6px 12px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--muted);
+  font-size: var(--text-base);
+  font-weight: 500;
+  line-height: 1;
+  cursor: pointer;
+  transition: background var(--transition-fast), color var(--transition-fast);
+}
+
+.seg button:hover {
+  color: var(--primary);
+}
+
+.seg button.active {
+  background: var(--primary);
+  color: #fff;
+}
+
+/* 交易類型的專用配色 */
+.seg button.active[data-type="expense"] {
+  background: var(--expense);
+  color: #fff;
+}
+
+.seg button.active[data-type="income"] {
+  background: var(--income);
+  color: #fff;
+}
+
+/* 放在表單欄位裡時，與輸入框高度對齊 */
+.field > .seg {
+  align-self: flex-start;
+}
+
+/* ---------- 4. Badge ---------- */
+.badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: var(--primary-soft);
+  color: var(--primary);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+
+.badge-success {
+  background: var(--success-soft, var(--income-soft));
+  color: var(--income);
+}
+
+.badge-danger {
+  background: var(--expense-soft);
+  color: var(--expense);
+}
+
+.badge-type-income {
+  background: var(--income-soft);
+  color: var(--income);
+}
+
+.badge-type-expense {
+  background: var(--expense-soft);
+  color: var(--expense);
+}
+
+/* ---------- 5. 表格 ---------- */
+.table-wrap {
+  overflow-x: auto;
+  border-radius: 8px;
+}
+
+.table-wrap table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-base);
+}
+
+.table-wrap th,
+.table-wrap td {
+  padding: 8px 10px;
+  text-align: left;
+  border-bottom: 1px solid var(--border);
+  white-space: nowrap;
+  vertical-align: middle;
+}
+
+.table-wrap th {
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--muted);
+  background: var(--surface-2);
+  position: sticky;
+  top: 0;
+  z-index: 1;
+}
+
+.table-wrap td.num,
+.table-wrap th.num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.table-wrap tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.table-wrap tbody tr:hover td {
+  background: var(--surface-2);
+}
+
+/* ---------- 6. 摘要列視覺（結構在 layout.css） ---------- */
+.row-summary strong {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.row-summary .income strong { color: var(--income); }
+.row-summary .expense strong { color: var(--expense); }
+.row-summary .net strong { color: var(--primary); }
+
+/* ---------- 7. 空狀態 ---------- */
+.empty {
+  text-align: center;
+  padding: 48px 16px;
+  color: var(--muted);
+}
+
+.empty h3 {
+  margin: 0 0 8px;
+  color: var(--text);
+  font-size: var(--text-lg);
+}
+
+.empty p {
+  margin: 0 0 var(--space-4);
+  font-size: var(--text-base);
+  color: var(--muted);
+}
+
+.empty .btn {
+  margin-top: var(--space-2);
+}
+
+/* ---------- 8. Toast ---------- */
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: 20px;
+  transform: translateX(-50%) translateY(8px);
+  z-index: var(--z-toast);
+  max-width: calc(100vw - 32px);
+  padding: 10px 16px;
+  border-radius: 10px;
+  background: var(--dark);
+  color: #fff;
+  font-size: var(--text-base);
+  box-shadow: var(--shadow-lg);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--transition-fast), transform var(--transition-fast);
+}
+
+.toast.show {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}
+
+.toast.error {
+  background: var(--expense);
+}
+
+.toast.success {
+  background: var(--income);
+}
+
+/* ---------- 9. Modal ---------- */
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-modal);
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(0, 0, 0, .4);
+}
+
+.modal-backdrop.show {
+  display: flex;
+}
+
+.modal {
+  width: 100%;
+  max-width: 420px;
+  background: var(--surface);
+  border-radius: var(--radius);
+  padding: var(--space-5);
+  box-shadow: 0 10px 40px rgba(0, 0, 0, .2);
+}
+
+.modal h3 {
+  margin: 0 0 8px;
+  font-size: var(--text-lg);
+  font-weight: 600;
+}
+
+.modal p {
+  margin: 0 0 var(--space-4);
+  font-size: var(--text-base);
+  color: var(--muted);
+}
+
+.modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+/* ---------- 10. 小型元件 ---------- */
+
+/* 折算提示（交易表單用） */
+.calc-hint {
+  padding: 6px 10px;
+  border: 1px dashed var(--border);
+  border-radius: 8px;
+  background: var(--surface-2);
+  font-size: var(--text-sm);
+  color: var(--muted);
+}
+
+.calc-hint strong {
+  color: var(--text);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 次要說明文字 */
+.spec {
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+
+/* 價格差距顏色 */
+.diff-up {
+  color: var(--expense);
+}
+
+.diff-zero {
+  color: var(--muted);
+}
+
+/* 金額顏色（交易列表） */
+.amt-income {
+  color: var(--income);
+  font-weight: 600;
+}
+
+.amt-expense {
+  color: var(--expense);
+  font-weight: 600;
+}
+
+/* 匯率新增列（settings 用） */
+.rate-form {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+  margin-top: var(--space-3);
+  padding-top: var(--space-3);
+  border-top: 1px dashed var(--border);
+}
+
+.rate-form select {
+  width: 150px;
+}
+
+.rate-form input {
+  width: 110px;
+}
+
+/* 檔案匯入區 */
+.file-input-wrap {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+.file-input-wrap input[type="file"] {
+  padding: 6px 8px;
+  border: 1px dashed var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  font-size: var(--text-base);
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.file-input-wrap input[type="file"]:hover {
+  border-color: var(--primary);
+}
+
+/* 資訊格（settings 用；網格結構在 layout.css） */
+.info-item {
+  padding: var(--space-3);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.info-item .label {
+  font-size: var(--text-sm);
+  color: var(--muted);
+}
+
+.info-item .value {
+  font-size: var(--text-xl);
+  font-weight: 700;
+  margin-top: 2px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 匯入狀態文字 */
+.import-status {
+  margin-top: var(--space-3);
+  font-size: var(--text-sm);
+  color: var(--muted);
+}
+
+.import-status.success {
+  color: var(--income);
+}
+
+.import-status.error {
+  color: var(--expense);
+}
+
+/* ---------- 11. 響應式 ---------- */
+@media (max-width: 720px) {
+  .card {
+    padding: var(--space-3);
+  }
+
+  .card .value {
+    font-size: var(--text-xl);
+  }
+
+  .toast {
+    bottom: 12px;
+    padding: 8px 14px;
+    font-size: var(--text-sm);
+  }
+
+  .modal {
+    padding: var(--space-4);
+  }
+
+  .table-wrap th,
+  .table-wrap td {
+    padding: 6px 8px;
+  }
+}
+
+/* ---------- 12. 列印 ---------- */
+@media print {
+  .card {
+    box-shadow: none;
+    border-color: #ccc;
+    page-break-inside: avoid;
+  }
+
+  .modal-backdrop,
+  .toast {
+    display: none !important;
+  }
+}
