@@ -158,3 +158,85 @@
     onChange: onChange,
   };
 })();
+
+/* =========================================================
+ * Service Worker：註冊與「有新版本」提示
+ * ---------------------------------------------------------
+ * - 只在 http(s) 下註冊（file:// 開 HTML 不會有 SW）
+ * - 新版安裝好但未接管時，畫面底部跳一條提示
+ * - 按「重新載入」才 skipWaiting + reload，避免新舊版本混用
+ * - 第一次註冊（還沒有 controller）不會跳提示
+ * ========================================================= */
+(function () {
+  if (!('serviceWorker' in navigator)) return;
+  if (location.protocol !== 'http:' && location.protocol !== 'https:') return;
+
+  let reloading = false;
+
+  function applyUpdate(worker) {
+    reloading = true;
+    if (worker) worker.postMessage({ type: 'SKIP_WAITING' });
+    else location.reload();
+  }
+
+  function showUpdateBar(worker) {
+    if (document.getElementById('swUpdateBar')) return;
+
+    const bar = document.createElement('div');
+    bar.id = 'swUpdateBar';
+    bar.setAttribute('role', 'status');
+    bar.style.cssText = [
+      'position:fixed', 'left:50%', 'bottom:20px', 'transform:translateX(-50%)',
+      'display:flex', 'align-items:center', 'gap:10px', 'flex-wrap:wrap',
+      'max-width:min(92vw, 520px)', 'padding:10px 12px', 'border-radius:10px',
+      'border:1px solid var(--border, #d8dbe2)',
+      'background:var(--surface, #ffffff)', 'color:var(--text, #1f2328)',
+      'box-shadow:0 8px 24px rgba(0,0,0,0.18)', 'font-size:13px', 'z-index:9999',
+    ].join(';');
+
+    const text = document.createElement('span');
+    text.textContent = '記帳本有新版本，重新載入即會更新';
+
+    const reloadBtn = document.createElement('button');
+    reloadBtn.type = 'button';
+    reloadBtn.textContent = '重新載入';
+    reloadBtn.style.cssText = 'padding:5px 10px;border-radius:7px;border:0;'
+      + 'background:var(--primary, #2563eb);color:#fff;font-size:12px;'
+      + 'font-weight:600;cursor:pointer';
+    reloadBtn.addEventListener('click', () => applyUpdate(worker));
+
+    const laterBtn = document.createElement('button');
+    laterBtn.type = 'button';
+    laterBtn.textContent = '稍後';
+    laterBtn.style.cssText = 'padding:5px 10px;border-radius:7px;'
+      + 'border:1px solid var(--border, #d8dbe2);background:transparent;'
+      + 'color:var(--muted, #5b636e);font-size:12px;cursor:pointer';
+    laterBtn.addEventListener('click', () => bar.remove());
+
+    bar.append(text, reloadBtn, laterBtn);
+    document.body.appendChild(bar);
+  }
+
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (reloading) location.reload();
+  });
+
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./service-worker.js', { scope: './' })
+      .then((reg) => {
+        // 上次已裝好但未接管（例如用家按了「稍後」）
+        if (reg.waiting && navigator.serviceWorker.controller) showUpdateBar(reg.waiting);
+
+        reg.addEventListener('updatefound', () => {
+          const sw = reg.installing;
+          if (!sw) return;
+          sw.addEventListener('statechange', () => {
+            if (sw.state === 'installed' && navigator.serviceWorker.controller) {
+              showUpdateBar(sw);
+            }
+          });
+        });
+      })
+      .catch((err) => console.warn('[SW] 註冊失敗：', err));
+  });
+})();

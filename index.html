@@ -115,6 +115,37 @@ select, input[type="month"], input[type="number"], input[type="text"], input[typ
 .card.expense .value { color: var(--expense); }
 .card.net .value { color: var(--net); }
 
+/* 分期提示 */
+.plan-card {
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: var(--radius); padding: 16px; box-shadow: var(--shadow);
+  margin-bottom: 16px;
+}
+.plan-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+.plan-head h2 { font-size: 15px; margin: 0; }
+.plan-chip {
+  font-size: 12px; color: var(--muted); background: var(--surface-2);
+  border-radius: 999px; padding: 3px 9px; font-variant-numeric: tabular-nums;
+}
+.plan-chip strong { color: var(--text); }
+.plan-chip.danger { color: var(--expense); background: rgba(220, 38, 38, 0.12); }
+.plan-chip.danger strong { color: var(--expense); }
+.plan-list { display: flex; flex-direction: column; gap: 8px; }
+.plan-row {
+  display: grid; grid-template-columns: minmax(120px, 1.3fr) repeat(5, minmax(82px, 1fr)) auto;
+  gap: 10px; align-items: center; padding: 9px 10px;
+  border: 1px solid var(--border); border-radius: 10px; font-size: 12px;
+}
+.plan-row .p-name { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.plan-row .p-name b { font-size: 13px; }
+.plan-row .p-name small { color: var(--muted); font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.plan-row .p-cell { color: var(--muted); }
+.plan-row .p-cell b { color: var(--text); font-variant-numeric: tabular-nums; }
+.plan-row .p-cell.danger, .plan-row .p-cell.danger b { color: var(--expense); }
+.plan-row .p-link { color: var(--primary); text-decoration: none; font-weight: 600; white-space: nowrap; }
+.plan-row .p-link:hover { text-decoration: underline; }
+@media (max-width: 720px) { .plan-row { grid-template-columns: 1fr 1fr; } }
+
 /* Chart */
 .chart-card {
   background: var(--surface); border: 1px solid var(--border);
@@ -313,6 +344,15 @@ html[data-theme="dark"] {
     </div>
   </div>
 
+  <div class="plan-card" id="installmentCard" style="display:none;">
+    <div class="plan-head">
+      <h2>信用卡分期</h2>
+      <span class="plan-chip" id="planThisMonth">本月應繳 —</span>
+      <span class="plan-chip danger" id="planOverdue" hidden>逾期 —</span>
+    </div>
+    <div class="plan-list" id="planList"></div>
+  </div>
+
   <div class="chart-card">
     <div class="chart-head">
       <h2 id="chartTitle">每日收支</h2>
@@ -356,6 +396,17 @@ html[data-theme="dark"] {
   const DB_VERSION = 2;
   const STORE = 'transactions';
 
+  // 分期計劃放在獨立 DB（由 transactions.html 建立）
+  const PLAN_DB_NAME = 'expense_tracker_plans';
+  const PLAN_DB_VERSION = 1;
+  const PLAN_STORE = 'installment_plans';
+
+  // 分期金額顯示用匯率（與 transactions.html 一致）
+  const PLAN_RATE_TO_HKD = {
+    HKD: 1, CNY: 1.08, JPY: 0.052, USD: 7.8, TWD: 0.24, KRW: 0.0058,
+    SGD: 5.8, GBP: 9.9, EUR: 8.4, THB: 0.22, MYR: 1.7, AUD: 5.1, CAD: 5.7,
+  };
+
   // 顯示幣 -> 1 單位顯示幣等於多少 HKD（示範用；正式版讀 exchange_rates）
   const RATE_TO_HKD = { HKD: 1, CNY: 1.08, JPY: 0.052, USD: 7.8 };
 
@@ -365,6 +416,7 @@ html[data-theme="dark"] {
     year: String(new Date().getFullYear()),
     displayCurrency: localStorage.getItem('display_currency') || 'HKD',
     transactions: [],
+    plans: [],
     chart: null,
   };
 
@@ -843,11 +895,212 @@ html[data-theme="dark"] {
     await refresh();
   }
 
+  // ---------- 信用卡分期 ----------
+  function escapeHtml(value) {
+    return String(value == null ? '' : value).replace(/[&<>"']/g, (ch) => ({
+      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+    }[ch]));
+  }
+
+  function openPlanDB() {
+    return new Promise((resolve, reject) => {
+      const req = indexedDB.open(PLAN_DB_NAME, PLAN_DB_VERSION);
+      req.onupgradeneeded = () => {
+        const db = req.result;
+        if (!db.objectStoreNames.contains(PLAN_STORE)) {
+          const store = db.createObjectStore(PLAN_STORE, { keyPath: 'id' });
+          store.createIndex('card_name', 'card_name');
+          store.createIndex('first_period', 'first_period');
+        }
+      };
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+  }
+
+  function getAllPlans(db) {
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(PLAN_STORE, 'readonly');
+      const req = tx.objectStore(PLAN_STORE).getAll();
+      req.onsuccess = () => resolve(req.result || []);
+      req.onerror = () => reject(req.error);
+    });
+  }
+
+  function planMonthIndex(monthKey) {
+    return Number(monthKey.slice(0, 4)) * 12 + (Number(monthKey.slice(5, 7)) - 1);
+  }
+
+  function planMonthKey(idx) {
+    return `${Math.floor(idx / 12)}-${String((idx % 12) + 1).padStart(2, '0')}`;
+  }
+
+  // 與 transactions.html 相同規則：優先逐期金額，否則均攤、尾期補差額
+  function planAmountList(plan) {
+    const n = Number(plan.periods) || 0;
+    const total = Number(plan.total_minor) || 0;
+    const overrides = Array.isArray(plan.period_amounts) ? plan.period_amounts : null;
+
+    if (overrides && n > 0 && overrides.length === n) {
+      const clean = overrides.map(a => Math.max(Math.round(Number(a) || 0), 0));
+      if (clean.reduce((sum, a) => sum + a, 0) === total) return clean;
+    }
+
+    const per = Number(plan.per_period_minor) || (n ? Math.round(total / n) : 0);
+    const list = [];
+    let remaining = total;
+    for (let i = 1; i <= n; i += 1) {
+      const amount = i === n ? remaining : Math.min(per, remaining);
+      list.push(amount);
+      remaining -= amount;
+    }
+    return list;
+  }
+
+  function planPeriods(plan) {
+    const start = planMonthIndex(plan.first_period);
+    return planAmountList(plan).map((amount, i) => ({
+      no: i + 1,
+      month: planMonthKey(start + i),
+      amount_minor: amount,
+    }));
+  }
+
+  function toHKD(minor, currency) {
+    const rate = PLAN_RATE_TO_HKD[currency] || 1;
+    return Math.round(minor * rate);
+  }
+
+  function todayMonthKey() {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+  }
+
+  function planSummary(plan) {
+    const periods = planPeriods(plan);
+    const paid = new Map();
+    state.transactions.forEach((t) => {
+      if (!t.deleted_at && t.plan_id === plan.id) paid.set(Number(t.period_no), t);
+    });
+
+    const thisMonth = todayMonthKey();
+    const overdue = [];
+    let paidMinor = 0;
+
+    periods.forEach((p) => {
+      const tx = paid.get(p.no);
+      if (tx) paidMinor += Number(tx.original_amount_minor || p.amount_minor);
+      else if (p.month < thisMonth) overdue.push(p);
+    });
+
+    const monthPeriods = periods.filter(p => p.month === thisMonth);
+    const monthUnpaid = monthPeriods.filter(p => !paid.get(p.no));
+    const unpaid = periods.filter(p => !paid.get(p.no));
+
+    return {
+      periods,
+      paid,
+      paidCount: periods.length - unpaid.length,
+      remainingMinor: Math.max((Number(plan.total_minor) || 0) - paidMinor, 0),
+      remainingPeriods: unpaid.length,
+      overdue,
+      next: unpaid[0] || null,
+      payoffMonth: periods.length ? periods[periods.length - 1].month : plan.first_period,
+      monthDueMinor: monthPeriods.reduce((sum, p) => sum + p.amount_minor, 0),
+      monthUnpaidMinor: monthUnpaid.reduce((sum, p) => sum + p.amount_minor, 0),
+      monthPaidCount: monthPeriods.length - monthUnpaid.length,
+      monthCount: monthPeriods.length,
+    };
+  }
+
+  function renderInstallments() {
+    const card = document.getElementById('installmentCard');
+    const list = document.getElementById('planList');
+    const monthChip = document.getElementById('planThisMonth');
+    const overdueChip = document.getElementById('planOverdue');
+    if (!card || !list) return;
+
+    const plans = state.plans.filter(p => !p.deleted_at);
+    if (!plans.length) {
+      card.style.display = 'none';
+      return;
+    }
+    card.style.display = '';
+
+    const thisMonth = todayMonthKey();
+    let monthDue = 0;
+    let monthUnpaid = 0;
+    let overdueCount = 0;
+    let overdueAmount = 0;
+
+    const rows = plans
+      .slice()
+      .sort((a, b) => String(a.first_period).localeCompare(String(b.first_period)))
+      .map((plan) => {
+        const st = planSummary(plan);
+        const cur = plan.currency || 'HKD';
+        monthDue += toHKD(st.monthDueMinor, cur);
+        monthUnpaid += toHKD(st.monthUnpaidMinor, cur);
+        overdueCount += st.overdue.length;
+        overdueAmount += toHKD(st.overdue.reduce((sum, p) => sum + p.amount_minor, 0), cur);
+
+        const monthCell = st.monthCount
+          ? `本月 <b>${escapeHtml(fmtMoney(st.monthDueMinor, cur))}</b>`
+            + (st.monthUnpaidMinor === 0 ? '（已繳）' : (st.monthPaidCount ? '（部分已繳）' : ''))
+          : '本月 <b>—</b>';
+
+        const overdueCell = st.overdue.length
+          ? `逾期 <b>${st.overdue.length} 期</b>：${escapeHtml(st.overdue.map(p => p.month).join('、'))}`
+          : '逾期 —';
+
+        return `<div class="plan-row">
+          <div class="p-name">
+            <b>${escapeHtml(plan.card_name)}</b>
+            <small>${escapeHtml(plan.title || '')}</small>
+          </div>
+          <div class="p-cell">進度 <b>${st.paidCount}/${st.periods.length}</b> 期</div>
+          <div class="p-cell">${monthCell}</div>
+          <div class="p-cell${st.overdue.length ? ' danger' : ''}">${overdueCell}</div>
+          <div class="p-cell">${st.next
+            ? `下一期 <b>${escapeHtml(st.next.month)}</b>`
+            : '<b>已繳清</b>'}</div>
+          <div class="p-cell">清數 <b>${escapeHtml(st.payoffMonth)}</b></div>
+          <a class="p-link" href="transactions.html">管理</a>
+        </div>`;
+      }).join('');
+
+    list.innerHTML = rows;
+
+    const monthText = thisMonth.replace('-', '年');
+    monthChip.innerHTML = !monthDue
+      ? '本月無應繳'
+      : (monthUnpaid > 0
+        ? `本月（${monthText}月）應繳 <strong>${escapeHtml(fmtMoney(monthUnpaid, 'HKD'))}</strong>`
+        : `本月（${monthText}月）<strong>已繳清</strong>`);
+
+    if (overdueCount) {
+      overdueChip.hidden = false;
+      overdueChip.innerHTML = `逾期 <strong>${overdueCount} 期</strong> · ${escapeHtml(fmtMoney(overdueAmount, 'HKD'))}`;
+    } else {
+      overdueChip.hidden = true;
+    }
+  }
+
   // ---------- 刷新 ----------
   async function refresh() {
     const db = await openDB();
     state.transactions = await getAllTransactions(db);
     db.close();
+
+    try {
+      const pdb = await openPlanDB();
+      state.plans = await getAllPlans(pdb);
+      pdb.close();
+    } catch (err) {
+      console.warn('[plans] 讀取失敗', err);
+      state.plans = [];
+    }
+    renderInstallments();
 
     const hasData = state.transactions.length > 0;
     document.getElementById('emptyState').style.display = hasData ? 'none' : '';

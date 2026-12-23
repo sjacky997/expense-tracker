@@ -143,6 +143,32 @@ Dashboard 的「月／年」兩段切換各自有一份年份清單，規則統�
 <script>AppTheme.onChange(() => redraw());</script>  <!-- 有圖表才需要 -->
 ```
 
+## Dashboard 分期提示
+
+Dashboard 在收支卡下方多一張「信用卡分期」卡（沒有計劃時整張隱藏），資料直接讀
+`expense_tracker_plans`，跟交易頁共用同一份計劃，不需要同步：
+
+- 標題列籌碼：`本月（2026年12月）應繳 HK$1,233.33`（本月到期且未繳的合計，全部繳完顯示「已繳清」）
+  與紅色的 `逾期 5 期 · HK$2,500.00`
+- 每張卡一列：卡名／項目、`進度 3/24 期`、本月應繳、`逾期 5 期：2026-07、2026-08…`、下一期、清數月、「管理」連到交易頁
+- 逾期計法：期別月份早於本月且未繳（與交易頁一致）
+- 金額：列內用計劃自己的幣別顯示，頂部合計按固定匯率折算成 HKD
+- 逐期自訂金額（`period_amounts`）同樣生效，讀取規則與交易頁相同：不合規格就退回均攤
+
+## Service Worker（離線與更新提示）
+
+- 註冊寫在 `assets/js/theme.js` 尾段，五個頁面都會載入，因此都會註冊；`file://` 開檔不註冊
+- 快取版本 `service-worker.js` 的 `VERSION`（現為 `v7`），`activate` 時清掉非當前版本
+- **更新流程**：新版安裝完成但未接管時，畫面底部跳「記帳本有新版本，重新載入即會更新」，
+  按「重新載入」才 `postMessage('SKIP_WAITING')` + reload；按「稍後」就先留在舊版。
+  SW 的 `install` 不再自動 `skipWaiting()`，所以不會靜默換版、也不會新舊檔混用
+- 預先快取清單只列實際存在的檔案（`assets/icons/icon.svg`，非 192/512 png），單檔失敗不影響安裝
+- 第一次註冊（還沒有 controller）不會跳提示
+- 可離線使用、可從 Chrome 安裝成獨立 App（`manifest.webmanifest` 的 `display: standalone`）
+
+清快取或除錯：DevTools → Application → Service Workers → 勾 `Bypass for network` 或按 `Unregister`，
+**不要按 `Clear site data`**，那會連 IndexedDB 的記帳資料一起清掉。
+
 ## 本機啟動
 
 **不要用 `file://` 雙擊開啟**：Service Worker 與 `fetch()` 都需要 http/https。

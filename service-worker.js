@@ -19,7 +19,7 @@
 'use strict';
 
 /* ---------- 版本與快取名稱 ---------- */
-const VERSION = 'v6';  // v6：分期金額可逐期自訂（首期含手續費）＋可編輯既有計劃
+const VERSION = 'v7';  // v7：頁面註冊 SW、更新提示、Dashboard 分期逾期提示
 const APP_CACHE = `app-shell-${VERSION}`;
 const CDN_CACHE = `cdn-${VERSION}`;
 const OFFLINE_FALLBACK = './index.html';
@@ -43,8 +43,7 @@ const PRECACHE_URLS = [
   './assets/css/components.css',
   './assets/css/charts.css',
   './assets/js/theme.js',
-  './assets/icons/icon-192.png',
-  './assets/icons/icon-512.png',
+  './assets/icons/icon.svg',
 ];
 
 /* ---------- 安裝 ---------- */
@@ -66,9 +65,18 @@ self.addEventListener('install', (event) => {
       }
     }));
 
-    // 立即接管，不等舊 SW 關閉
-    await self.skipWaiting();
+    // 不在 install 階段搶先接管：等頁面按「重新載入」時再 skipWaiting，
+    // 這樣才來得及跳「有新版本」提示，不會靜默換版。
   })());
+});
+
+/* ---------- 訊息：頁面要求立即套用新版本 ---------- */
+self.addEventListener('message', (event) => {
+  const data = event.data;
+  const type = typeof data === 'string' ? data : (data && data.type);
+  if (type === 'SKIP_WAITING') {
+    self.skipWaiting();
+  }
 });
 
 /* ---------- 啟用 ---------- */
