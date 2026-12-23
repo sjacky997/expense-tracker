@@ -136,6 +136,33 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 
 /* Info list */
 .kv { display: grid; grid-template-columns: 180px minmax(0, 1fr); gap: 8px 16px; font-size: 13px; margin: 0; }
+
+/* 網購訂單匯入 */
+.imp-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-bottom: 12px; }
+.imp-grid .field input, .imp-grid .field select { width: 100%; }
+.imp-map { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px 12px; margin-bottom: 12px; }
+.imp-map .field label { display: flex; gap: 4px; align-items: center; }
+.imp-map .req { color: var(--danger); }
+.imp-summary {
+  font-size: 13px; background: var(--surface-2); border-radius: 8px;
+  padding: 10px 12px; margin: 4px 0 12px;
+}
+.imp-summary b { font-variant-numeric: tabular-nums; }
+.imp-table td, .imp-table th { white-space: nowrap; font-size: 12px; }
+.imp-table td.wrap { max-width: 260px; overflow: hidden; text-overflow: ellipsis; }
+.imp-status-ok { color: var(--primary); font-weight: 600; }
+.imp-status-dup { color: var(--muted); }
+.imp-status-bad { color: var(--danger); font-weight: 600; }
+.imp-batch { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
+.imp-batch-row {
+  display: flex; gap: 10px; align-items: center; flex-wrap: wrap;
+  border: 1px solid var(--border); border-radius: 10px; padding: 8px 10px; font-size: 12px;
+}
+.imp-batch-row .grow { margin-left: auto; color: var(--muted); }
+.imp-note { font-size: 12px; color: var(--muted); margin: 8px 0 0; }
+@media (max-width: 820px) {
+  .imp-grid, .imp-map { grid-template-columns: 1fr 1fr; }
+}
 .kv dt { color: var(--muted); }
 .kv dd { margin: 0; font-variant-numeric: tabular-nums; }
 
@@ -282,6 +309,96 @@ html[data-theme="dark"] {
       <button class="btn btn-danger" id="clearAllBtn" style="margin-left:auto;">清空所有資料</button>
     </div>
     <p class="sub" id="lastExportInfo" style="margin:12px 0 0;"></p>
+  </div>
+
+  <!-- 3.5 網購訂單 JSON（通用映射） -->
+  <div class="card" id="shopImportCard">
+    <h2>匯入網購訂單 JSON</h2>
+    <p class="sub">
+      把淘寶／京東等平台匯出的訂單 JSON（只含已付款紀錄即可）匯入交易。
+      上傳後會自動偵測欄位，你再確認「金額、日期、商品」對不對，按預覽看結果才寫入；
+      匯入前的完整備份會自動下載一份。
+    </p>
+
+    <div class="form-actions plain" style="margin-bottom:12px;">
+      <label class="btn btn-primary" for="shopFile">選擇 JSON 檔</label>
+      <input type="file" id="shopFile" accept="application/json,.json" hidden>
+      <span class="sub" id="shopFileInfo" style="margin:0;">尚未選擇檔案</span>
+    </div>
+
+    <div class="imp-grid">
+      <div class="field">
+        <label>來源代號</label>
+        <input type="text" id="shopSource" value="taobao" placeholder="taobao / jd / amazon">
+      </div>
+      <div class="field">
+        <label>平台</label>
+        <select id="shopPlatform">
+          <option value="taobao">淘寶 / 天貓</option>
+          <option value="jd">京東</option>
+          <option value="amazon">Amazon</option>
+          <option value="shopee">Shopee</option>
+          <option value="pdd">拼多多</option>
+          <option value="other_online">其他網購</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>幣別</label>
+        <select id="shopCurrency"></select>
+      </div>
+      <div class="field">
+        <label>金額單位</label>
+        <select id="shopUnit">
+          <option value="auto">原始檔用元（19.90）</option>
+          <option value="cent">原始檔用分（1990 = 19.90）</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>商品明細欄位（一單多件時用）</label>
+        <select id="shopItemsField"><option value="">無（一筆訂單＝一列）</option></select>
+      </div>
+      <div class="field">
+        <label>匯入方式</label>
+        <select id="shopMode">
+          <option value="replace">取代同來源舊資料（建議）</option>
+          <option value="append">只新增，重複的自動跳過</option>
+        </select>
+      </div>
+    </div>
+
+    <div id="shopMapWrap" hidden>
+      <p class="sub" style="margin:0 0 8px;">欄位對應（已自動猜測，可自行更改；帶 <span class="req">*</span> 為必填）</p>
+      <div class="imp-map" id="shopMap"></div>
+      <div class="form-actions" style="margin-bottom:12px;">
+        <button class="btn btn-primary" id="shopPreviewBtn">預覽</button>
+      </div>
+    </div>
+
+    <div id="shopPreviewWrap" hidden>
+      <div class="imp-summary" id="shopSummary">—</div>
+      <div class="table-wrap">
+        <table class="imp-table">
+          <thead>
+            <tr>
+              <th>日期</th>
+              <th>商品</th>
+              <th>店鋪</th>
+              <th class="num">原幣</th>
+              <th class="num">HKD</th>
+              <th>狀態</th>
+            </tr>
+          </thead>
+          <tbody id="shopPreviewBody"></tbody>
+        </table>
+      </div>
+      <p class="imp-note" id="shopPreviewNote"></p>
+      <div class="form-actions">
+        <button class="btn" id="shopCancelBtn">取消</button>
+        <button class="btn btn-primary" id="shopImportBtn">確認匯入</button>
+      </div>
+    </div>
+
+    <div class="imp-batch" id="shopBatchList"></div>
   </div>
 
   <!-- 4. 資料庫資訊 -->
@@ -639,7 +756,8 @@ html[data-theme="dark"] {
         'date', 'type', 'category', 'subcategory', 'channel', 'platform',
         'store_name', 'product_name', 'original_currency', 'original_amount_minor',
         'exchange_rate', 'base_currency', 'base_amount_minor', 'note',
-        'rating', 'rating_note', 'rated_at', 'deleted_at',
+        'rating', 'rating_note', 'rated_at', 'source', 'external_id',
+        'import_batch_id', 'deleted_at',
       ];
       const lines = [headers.join(',')];
       rows
@@ -717,6 +835,638 @@ html[data-theme="dark"] {
     }
   }
 
+  // ---------- 3.5 網購訂單 JSON 匯入（通用映射） ----------
+  const SHOP_BATCH_LS = 'expense_import_batches';
+
+  const SHOP_FIELDS = [
+    { key: 'date', label: '日期', req: true },
+    { key: 'childAmount', label: '子單金額（可選）', req: false },
+    { key: 'amount', label: '金額', req: true },
+    { key: 'subId', label: '子單號／商品 ID', req: false },
+    { key: 'product', label: '商品名稱', req: false },
+    { key: 'store', label: '店鋪', req: false },
+    { key: 'orderId', label: '訂單號', req: false },
+    { key: 'qty', label: '數量', req: false },
+    { key: 'shipping', label: '運費', req: false },
+    { key: 'url', label: '連結', req: false },
+    { key: 'currency', label: '幣別欄位（可選）', req: false },
+  ];
+
+  const SHOP_GUESS = {
+    date: [/^(下單時間|訂單時間|創建時間|付款時間|成交時間|日期|時間)$/i,
+      /(order|create|pay|trade)[_-]?(time|date|at)/i, /(time|date|at)$/i, /時間|日期/],
+    amount: [/^(實付|實付款|實際付款|付款金額|實付金額|金額|合計|總價|支付金額)$/i,
+      /(pay|paid|actual|total|amount|price)/i, /金額|實付|合計|價格/],
+    childAmount: [/^(小計|單品價格|商品價格|價格|單價|subtotal|unit_?price)$/i,
+      /(price|subtotal|unit)/i, /價格|單價|小計/],
+    product: [/^(商品|商品名稱|商品標題|標題|名稱|寶貝|寶貝標題|name|title)$/i,
+      /(product|item|goods|title)/i, /商品|標題|寶貝/],
+    store: [/^(店鋪|店鋪名稱|商家|賣家|店名)$/i, /(shop|store|seller|merchant)/i, /店鋪|商家|賣家/],
+    orderId: [/^(訂單號|訂單編號|主訂單號|tid)$/i, /(order)[_-]?(id|no|sn)/i, /訂單/],
+    subId: [/^(子訂單號|子單號|商品id|item_?id|sku)/i, /(sub|item)[_-]?(id|no)/i, /子單|商品id/i],
+    qty: [/^(數量|件數|商品數量)$/i, /(qty|quantity|num|count)/i, /數量|件數/],
+    shipping: [/^(運費|郵費|物流費)$/i, /(shipping|freight|postage)/i, /運費|郵費/],
+    url: [/^(連結|商品連結|url|detail_?url)$/i, /(url|link)/i, /連結/],
+    currency: [/^(幣種|貨幣|currency)$/i, /currency/i, /幣種|貨幣/],
+  };
+
+  const shop = {
+    rows: [],
+    keys: [],
+    itemsKeys: [],
+    map: {},
+    preview: null,
+    fileName: '',
+  };
+
+  function esc(v) {
+    return String(v ?? '').replace(/[&<>"']/g, c => ({
+      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+    }[c]));
+  }
+  function isObj(v) { return v !== null && typeof v === 'object' && !Array.isArray(v); }
+  function newId() {
+    if (typeof crypto !== 'undefined' && crypto.randomUUID) return crypto.randomUUID();
+    return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => {
+      const r = Math.random() * 16 | 0;
+      return (c === 'x' ? r : (r & 0x3 | 0x8)).toString(16);
+    });
+  }
+
+  // 從任意 JSON 形狀找訂單陣列
+  function findOrderRows(data, depth) {
+    const d = depth || 0;
+    if (d > 4 || data === null || data === undefined) return [];
+    if (Array.isArray(data)) {
+      const rows = data.filter(isObj);
+      return rows.length ? rows : [];
+    }
+    if (!isObj(data)) return [];
+
+    const prefer = ['orders', 'orderList', 'order_list', 'items', 'list', 'records', 'rows',
+      'data', 'result', 'content', 'details', 'ordersList'];
+    for (const k of prefer) {
+      const v = data[k];
+      if (Array.isArray(v) && v.some(isObj)) return v.filter(isObj);
+      if (isObj(v)) {
+        const nested = findOrderRows(v, d + 1);
+        if (nested.length) return nested;
+      }
+    }
+    for (const k of Object.keys(data)) {
+      const v = data[k];
+      if (Array.isArray(v) && v.some(isObj)) return v.filter(isObj);
+    }
+    for (const k of Object.keys(data)) {
+      if (isObj(data[k])) {
+        const nested = findOrderRows(data[k], d + 1);
+        if (nested.length) return nested;
+      }
+    }
+    return [];
+  }
+
+  function scalarKeys(rows) {
+    const set = new Set();
+    rows.slice(0, 200).forEach((r) => {
+      Object.keys(r).forEach((k) => {
+        const v = r[k];
+        if (!Array.isArray(v) && !isObj(v)) set.add(k);
+      });
+    });
+    return Array.from(set);
+  }
+
+  function arrayKeys(rows) {
+    const set = new Set();
+    rows.slice(0, 200).forEach((r) => {
+      Object.keys(r).forEach((k) => {
+        const v = r[k];
+        if (Array.isArray(v) && v.some(isObj)) set.add(k);
+      });
+    });
+    return Array.from(set);
+  }
+
+  // 取純量值（有些平台會包成 {text: '…'} 或 {value: …}）
+  function pickRaw(row, key) {
+    if (!key || !isObj(row)) return undefined;
+    const keys = Array.isArray(key) ? key : [key];
+    for (const k of keys) {
+      if (!k) continue;
+      let v = row[k];
+      if (isObj(v)) v = v.text ?? v.value ?? v.name ?? v.title ?? undefined;
+      if (v !== undefined && v !== null && v !== '') return v;
+    }
+    return undefined;
+  }
+
+  function primaryKey(key) {
+    return Array.isArray(key) ? (key[0] || '') : (key || '');
+  }
+
+  // 內地平台多為簡體鍵名，做一次字對字轉換再比對
+  const S2T = {
+    订: '訂', 单: '單', 号: '號', 时: '時', 间: '間', 创: '創', 实: '實', 际: '際',
+    额: '額', 计: '計', 总: '總', 价: '價', 标: '標', 题: '題', 称: '稱', 宝: '寶',
+    贝: '貝', 铺: '鋪', 卖: '賣', 数: '數', 运: '運', 费: '費', 邮: '郵', 连: '連',
+    结: '結', 币: '幣', 货: '貨', 编: '編', 链: '連', 购: '購', 买: '買',
+  };
+  function s2t(str) {
+    return String(str).replace(/[订单一号时间创实际额计总价标题称宝贝铺卖数运费邮连结链币货编购买]/g,
+      (c) => S2T[c] || c);
+  }
+
+  function guessKey(key) {
+    const variants = [String(key), s2t(key)];
+    for (const f of SHOP_FIELDS) {
+      const pats = SHOP_GUESS[f.key] || [];
+      if (pats.some(p => variants.some(v => p.test(v)))) return f.key;
+    }
+    return null;
+  }
+
+  function guessMap(keys) {
+    const map = {};
+    keys.forEach((k) => {
+      const slot = guessKey(k);
+      if (slot && !map[slot]) map[slot] = k;
+    });
+    return map;
+  }
+
+  function renderShopMap() {
+    const wrap = document.getElementById('shopMap');
+    wrap.innerHTML = SHOP_FIELDS.map((f) => {
+      const cur = primaryKey(shop.map[f.key]);
+      const opts = ['<option value="">—</option>']
+        .concat(shop.keys.map(k => `<option value="${esc(k)}"${cur === k ? ' selected' : ''}>${esc(k)}</option>`))
+        .join('');
+      return `<div class="field">
+        <label>${f.label}${f.req ? ' <span class="req">*</span>' : ''}</label>
+        <select data-map="${f.key}">${opts}</select>
+      </div>`;
+    }).join('');
+  }
+
+  function readMapFromUI() {
+    const map = {};
+    document.querySelectorAll('#shopMap select[data-map]').forEach((sel) => {
+      const key = sel.dataset.map;
+      const cur = shop.map[key];
+      map[key] = (Array.isArray(cur) && primaryKey(cur) === sel.value) ? cur : sel.value;
+    });
+    return map;
+  }
+
+  function parseAmount(v, mode, minorUnit) {
+    if (v === null || v === undefined || v === '') return null;
+    if (typeof v === 'number') {
+      if (!isFinite(v)) return null;
+      return mode === 'cent' ? Math.round(v) : Math.round(v * minorUnit);
+    }
+    const cleaned = String(v).replace(/[,\s]/g, '').replace(/[^\d.\-]/g, '');
+    if (!cleaned) return null;
+    const n = Number(cleaned);
+    if (!isFinite(n)) return null;
+    if (mode === 'cent') return Math.round(n);
+    return Math.round(n * minorUnit);
+  }
+
+  function pad2(n) { return String(n).padStart(2, '0'); }
+
+  function fmtDateObj(d) {
+    return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+  }
+
+  function parseDate(v) {
+    if (v === null || v === undefined || v === '') return null;
+    if (typeof v === 'number') {
+      const ms = v > 1e12 ? v : (v > 1e9 ? v * 1000 : null);
+      if (!ms) return null;
+      const d = new Date(ms);
+      return isNaN(d.getTime()) ? null : fmtDateObj(d);
+    }
+    const s = String(v).trim();
+    if (/^\d{10}$/.test(s)) return fmtDateObj(new Date(Number(s) * 1000));
+    if (/^\d{13}$/.test(s)) return fmtDateObj(new Date(Number(s)));
+    const m = s.match(/(\d{4})[-/.年](\d{1,2})[-/.月](\d{1,2})/);
+    if (m) return `${m[1]}-${pad2(m[2])}-${pad2(m[3])}`;
+    const d = new Date(s);
+    return isNaN(d.getTime()) ? null : fmtDateObj(d);
+  }
+
+  function minorUnitOf(code) {
+    return (code === 'JPY' || code === 'KRW') ? 1 : 100;
+  }
+
+  function rateFor(code) {
+    const r = state.rates && state.rates[code];
+    if (typeof r === 'number' && r > 0) return r;
+    return DEFAULT_RATES[code] || 1;
+  }
+
+  function fmtShopMoney(minor, code) {
+    const unit = minorUnitOf(code);
+    const digits = unit === 1 ? 0 : 2;
+    const v = minor / unit;
+    try {
+      return new Intl.NumberFormat('zh-HK', {
+        style: 'currency', currency: code,
+        minimumFractionDigits: digits, maximumFractionDigits: digits,
+      }).format(v);
+    } catch {
+      return `${code} ${v.toFixed(digits)}`;
+    }
+  }
+
+  // 把 JSON 攤平成「一筆交易」的候選清單（含一單多件的比例拆帳）
+  function buildShopEntries() {
+    const map = shop.map;
+    const itemsField = document.getElementById('shopItemsField').value;
+    const unitMode = document.getElementById('shopUnit').value;
+    const fallbackCcy = document.getElementById('shopCurrency').value;
+    const entries = [];
+
+    shop.rows.forEach((row, idx) => {
+      const orderCcy = (map.currency && pickRaw(row, map.currency)) || fallbackCcy;
+      const ccy = CURRENCIES.some(c => c.code === orderCcy) ? orderCcy : fallbackCcy;
+      const unit = minorUnitOf(ccy);
+
+      const children = (itemsField && Array.isArray(row[itemsField]))
+        ? row[itemsField].filter(isObj)
+        : [];
+
+      const parentAmount = parseAmount(pickRaw(row, map.amount), unitMode, unit);
+      const parentShip = parseAmount(pickRaw(row, map.shipping), unitMode, unit) || 0;
+      const parentDate = parseDate(pickRaw(row, map.date));
+
+      const list = children.length ? children : [null];
+      const childAmountKey = map.childAmount || map.amount;
+      const rawAmounts = children.map(c => parseAmount(pickRaw(c, childAmountKey), unitMode, unit));
+      const allChildHave = children.length > 0 && rawAmounts.every(a => a !== null && a > 0);
+      const childSum = allChildHave ? rawAmounts.reduce((a, b) => a + b, 0) : 0;
+
+      const orderEntries = [];
+      list.forEach((child, ci) => {
+        const src = child ? Object.assign({}, row, child) : row;
+        let amount = null;
+        if (child) {
+          if (allChildHave) {
+            amount = (parentAmount && childSum > 0 && parentAmount !== childSum)
+              ? rawAmounts[ci] * parentAmount / childSum
+              : rawAmounts[ci];
+          } else {
+            amount = parentAmount ? parentAmount / list.length : null;
+          }
+        } else {
+          amount = parentAmount;
+        }
+
+        const qtyRaw = pickRaw(src, map.qty);
+        const qty = Number(String(qtyRaw ?? 1).replace(/[^\d.]/g, '')) || 1;
+        const product = map.product ? String(pickRaw(src, map.product) ?? '').trim() : '';
+        const store = map.store ? String(pickRaw(src, map.store) ?? '').trim() : '';
+        const orderId = map.orderId ? String(pickRaw(row, map.orderId) ?? '').trim() : '';
+        const subId = map.subId ? String(pickRaw(child || row, map.subId) ?? '').trim() : '';
+
+        orderEntries.push({
+          date: parseDate(pickRaw(src, map.date)) || parentDate,
+          amountMinor: amount === null ? null : Math.round(amount),
+          currency: ccy,
+          product, store, orderId, subId,
+          qty: Math.max(1, Math.round(qty)),
+          url: map.url ? String(pickRaw(src, map.url) ?? '').trim() : '',
+          childIndex: ci,
+          _idx: idx,
+        });
+      });
+
+      // 尾差補到最後一件，總額才對得上訂單實付
+      if (parentAmount && orderEntries.length > 1) {
+        const allocated = orderEntries.reduce((s, e) => s + (e.amountMinor || 0), 0);
+        const diff = parentAmount - allocated;
+        if (diff !== 0) {
+          orderEntries[orderEntries.length - 1].amountMinor =
+            Math.max(0, (orderEntries[orderEntries.length - 1].amountMinor || 0) + diff);
+        }
+      }
+
+      // 運費分攤（除不盡的尾差給第一件）
+      if (parentShip > 0 && orderEntries.length) {
+        const base = Math.floor(parentShip / orderEntries.length);
+        let rest = parentShip - base * orderEntries.length;
+        orderEntries.forEach((e, i) => {
+          e.shippingMinor = base + (i === 0 ? rest : 0);
+        });
+      }
+
+      orderEntries.forEach((e) => { e._orderIdx = idx; entries.push(e); });
+    });
+
+    return entries;
+  }
+
+  function externalIdOf(e) {
+    if (e.orderId) return `${e.orderId}|${e.subId || e.product || e.childIndex}`;
+    return `${e.date}|${e.amountMinor}|${e.product}|${e._orderIdx}-${e.childIndex}`;
+  }
+
+  async function previewShop() {
+    shop.map = readMapFromUI();
+    if (!shop.map.date) return toast('請先指定「日期」欄位', true);
+    if (!shop.map.amount) return toast('請先指定「金額」欄位', true);
+
+    const source = (document.getElementById('shopSource').value || 'taobao').trim();
+    const mode = document.getElementById('shopMode').value;
+    const entries = buildShopEntries();
+
+    const db = await openDB();
+    const all = await getAll(db, 'transactions');
+    db.close();
+
+    const existing = new Set();
+    all.forEach((t) => {
+      if (!t.deleted_at && t.source === source && t.external_id) existing.add(t.external_id);
+    });
+
+    const seen = new Set();
+    const counts = { add: 0, dup: 0, bad: 0 };
+    const ok = [];
+
+    entries.forEach((e) => {
+      e.external_id = externalIdOf(e);
+      if (!e.date || !e.amountMinor || e.amountMinor <= 0) {
+        e.status = 'bad';
+        counts.bad += 1;
+        return;
+      }
+      if (seen.has(e.external_id) || (mode === 'append' && existing.has(e.external_id))) {
+        e.status = 'dup';
+        counts.dup += 1;
+        return;
+      }
+      seen.add(e.external_id);
+      e.status = 'ok';
+      counts.add += 1;
+      ok.push(e);
+    });
+
+    const replaceTargets = mode === 'replace'
+      ? all.filter(t => !t.deleted_at && t.source === source).length
+      : 0;
+
+    shop.preview = { ok, entries, counts, source, mode, replaceTargets, currency: document.getElementById('shopCurrency').value };
+
+    const ccy = document.getElementById('shopCurrency').value;
+    const totalMinor = ok.reduce((s, e) => s + e.amountMinor, 0);
+    const totalHKDMinor = Math.round(ok.reduce(
+      (s, e) => s + e.amountMinor * rateFor(e.currency) / minorUnitOf(e.currency) * 100, 0));
+
+    document.getElementById('shopSummary').innerHTML =
+      `可新增 <b>${counts.add}</b> 筆（原幣合計 <b>${esc(fmtShopMoney(totalMinor, ccy))}</b>，`
+      + `約 <b>${esc(fmtShopMoney(totalHKDMinor, 'HKD'))}</b>）`
+      + ` · 跳過重複 <b>${counts.dup}</b> 筆 · 無法解析 <b>${counts.bad}</b> 筆`
+      + (mode === 'replace'
+        ? `<br>此來源現有 <b>${replaceTargets}</b> 筆會被標為已刪除（軟刪除，可用備份還原）`
+        : '');
+
+    const body = document.getElementById('shopPreviewBody');
+    body.innerHTML = entries.slice(0, 25).map((e) => {
+      const statusHtml = e.status === 'ok'
+        ? '<span class="imp-status-ok">新增</span>'
+        : (e.status === 'dup'
+          ? '<span class="imp-status-dup">重複</span>'
+          : '<span class="imp-status-bad">略過</span>');
+      const amt = e.amountMinor
+        ? fmtShopMoney(e.amountMinor, e.currency)
+        : '—';
+      const hkd = e.amountMinor
+        ? fmtShopMoney(Math.round(e.amountMinor * rateFor(e.currency) / minorUnitOf(e.currency) * 100), 'HKD')
+        : '—';
+      return `<tr>
+        <td>${esc(e.date || '—')}</td>
+        <td class="wrap">${esc(e.product || '—')}</td>
+        <td class="wrap">${esc(e.store || '—')}</td>
+        <td class="num">${esc(amt)}</td>
+        <td class="num">${esc(hkd)}</td>
+        <td>${statusHtml}</td>
+      </tr>`;
+    }).join('');
+
+    document.getElementById('shopPreviewNote').textContent = entries.length > 25
+      ? `只顯示前 25 筆，共 ${entries.length} 筆。`
+      : '';
+
+    document.getElementById('shopPreviewWrap').hidden = false;
+    const pv = document.getElementById('shopPreviewWrap');
+    if (typeof pv.scrollIntoView === 'function') pv.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }
+
+  function saveBatch(batch) {
+    const list = readJSON(SHOP_BATCH_LS, []);
+    list.unshift(batch);
+    localStorage.setItem(SHOP_BATCH_LS, JSON.stringify(list.slice(0, 20)));
+    renderShopBatches();
+  }
+
+  function renderShopBatches() {
+    const wrap = document.getElementById('shopBatchList');
+    if (!wrap) return;
+    const list = readJSON(SHOP_BATCH_LS, []);
+    if (!list.length) {
+      wrap.innerHTML = '';
+      return;
+    }
+    wrap.innerHTML = '<p class="sub" style="margin:12px 0 0;">匯入紀錄（撤銷只會刪掉該批新增的資料，被取代的舊資料請用備份還原）</p>'
+      + list.map(b => `<div class="imp-batch-row">
+        <b>${esc(b.source)}</b>
+        <span>${esc(String(b.count))} 筆</span>
+        <span>${esc(b.mode === 'replace' ? '取代同來源' : '只新增')}</span>
+        <span class="grow">${esc(new Date(b.at).toLocaleString('zh-HK'))}</span>
+        <button class="btn btn-sm btn-danger" data-undo="${esc(b.id)}">撤銷</button>
+      </div>`).join('');
+  }
+
+  async function undoBatch(id) {
+    if (!confirm('撤銷這批匯入？只會刪掉這一批新寫入的交易（軟刪除），不影響其他資料。')) return;
+    try {
+      const db = await openDB();
+      const all = await getAll(db, 'transactions');
+      const now = nowISO();
+      const rows = all
+        .filter(t => t.import_batch_id === id && !t.deleted_at)
+        .map(t => Object.assign({}, t, { deleted_at: now, updated_at: now }));
+      if (rows.length) await putMany(db, 'transactions', rows);
+      db.close();
+
+      const list = readJSON(SHOP_BATCH_LS, []).filter(b => b.id !== id);
+      localStorage.setItem(SHOP_BATCH_LS, JSON.stringify(list));
+      renderShopBatches();
+      await renderInfo();
+      toast(`已撤銷 ${rows.length} 筆`);
+    } catch (err) {
+      console.error(err);
+      toast('撤銷失敗：' + err.message, true);
+    }
+  }
+
+  async function runShopImport() {
+    if (!shop.preview || !shop.preview.ok.length) return toast('沒有可匯入的資料，請先預覽', true);
+
+    const { ok, source, mode } = shop.preview;
+    const platform = document.getElementById('shopPlatform').value;
+
+    const sure = confirm(
+      `即將匯入 ${ok.length} 筆交易（來源 ${source}）。\n`
+      + (mode === 'replace' ? `同來源舊資料 ${shop.preview.replaceTargets} 筆會被取代。\n` : '')
+      + '\n匯入前會自動下載一份完整 JSON 備份，請確認下載成功。\n\n繼續嗎？'
+    );
+    if (!sure) return;
+
+    try {
+      // 先備份（觸發下載）
+      await exportJson();
+
+      const db = await openDB();
+      const now = nowISO();
+      const batchId = newId();
+
+      if (mode === 'replace') {
+        const all = await getAll(db, 'transactions');
+        const olds = all
+          .filter(t => !t.deleted_at && t.source === source)
+          .map(t => Object.assign({}, t, { deleted_at: now, updated_at: now }));
+        if (olds.length) await putMany(db, 'transactions', olds);
+      }
+
+      const rows = ok.map((e) => {
+        const unit = minorUnitOf(e.currency);
+        const rate = rateFor(e.currency);
+        const baseMinor = Math.round(((e.amountMinor + (e.shippingMinor || 0)) / unit) * rate * 100);
+        const [y, m] = e.date.split('-');
+        return {
+          id: newId(),
+          date: e.date,
+          month_key: `${y}-${m}`,
+          year_key: y,
+          type: 'expense',
+          category: '購物',
+          subcategory: '網購',
+          channel: 'online',
+          platform,
+          store_name: e.store || '',
+          product_name: e.product || '',
+          product_url: e.url || '',
+          original_currency: e.currency,
+          original_amount_minor: e.amountMinor,
+          exchange_rate: rate,
+          base_currency: 'HKD',
+          base_amount_minor: baseMinor,
+          shipping_fee_minor: e.shippingMinor || 0,
+          quantity: e.qty || 1,
+          note: '',
+          source,
+          external_id: e.external_id,
+          import_batch_id: batchId,
+          imported_at: now,
+          deleted_at: null,
+          created_at: now,
+          updated_at: now,
+        };
+      });
+
+      await putMany(db, 'transactions', rows);
+      db.close();
+
+      saveBatch({ id: batchId, source, mode, count: rows.length, at: now, platform });
+      shop.preview = null;
+      document.getElementById('shopPreviewWrap').hidden = true;
+      await renderInfo();
+      toast(`已匯入 ${rows.length} 筆，來源 ${source}`);
+    } catch (err) {
+      console.error(err);
+      toast('匯入失敗：' + err.message, true);
+    }
+  }
+
+  function resetShopImport() {
+    shop.rows = [];
+    shop.keys = [];
+    shop.map = {};
+    shop.preview = null;
+    document.getElementById('shopFileInfo').textContent = '尚未選擇檔案';
+    document.getElementById('shopMapWrap').hidden = true;
+    document.getElementById('shopPreviewWrap').hidden = true;
+    document.getElementById('shopMap').innerHTML = '';
+    const sel = document.getElementById('shopItemsField');
+    sel.innerHTML = '<option value="">無（一筆訂單＝一列）</option>';
+  }
+
+  async function handleShopFile(file) {
+    try {
+      const text = await file.text();
+      let data;
+      try {
+        data = JSON.parse(text);
+      } catch (err) {
+        return toast('JSON 格式有問題：' + err.message, true);
+      }
+
+      const rows = findOrderRows(data);
+      if (!rows.length) {
+        resetShopImport();
+        return toast('找不到訂單陣列：需要一個「物件陣列」，例如 [{...}, {...}]', true);
+      }
+
+      shop.rows = rows;
+      shop.keys = scalarKeys(rows);
+
+      // 商品明細欄位選項（含子物件的鍵）
+      const itemKeys = arrayKeys(rows);
+      const sel = document.getElementById('shopItemsField');
+      sel.innerHTML = '<option value="">無（一筆訂單＝一列）</option>'
+        + itemKeys.map(k => `<option value="${esc(k)}">${esc(k)}</option>`).join('');
+      if (itemKeys.length === 1) sel.value = itemKeys[0];
+
+      // 子物件的欄位也納入對應選項
+      const childRows = [];
+      itemKeys.forEach((k) => {
+        rows.forEach((r) => {
+          if (Array.isArray(r[k])) childRows.push(...r[k].filter(isObj));
+        });
+      });
+      const allKeys = Array.from(new Set(shop.keys.concat(scalarKeys(childRows))));
+      shop.keys = allKeys;
+
+      shop.map = guessMap(allKeys);
+
+      // 子件（商品明細）優先：一單多件時，名稱／單價／數量多以子件為準
+      if (childRows.length) {
+        const childGuess = guessMap(scalarKeys(childRows));
+        ['childAmount', 'product', 'subId', 'qty', 'url'].forEach((k) => {
+          const ck = childGuess[k];
+          if (!ck) return;
+          const parentKey = shop.map[k];
+          // 子件鍵優先，父層鍵留作單件訂單的後備
+          shop.map[k] = (parentKey && parentKey !== ck) ? [ck, parentKey] : ck;
+        });
+      }
+
+      shop.fileName = file.name;
+
+      document.getElementById('shopFileInfo').textContent =
+        `${file.name} · ${rows.length} 筆訂單${itemKeys.length ? ` · 偵測到商品明細欄位「${itemKeys.join('、')}」` : ''}`;
+      document.getElementById('shopMapWrap').hidden = false;
+      document.getElementById('shopPreviewWrap').hidden = true;
+      renderShopMap();
+      toast(`已讀取 ${rows.length} 筆訂單，請確認欄位對應`);
+    } catch (err) {
+      console.error(err);
+      toast('讀取檔案失敗：' + err.message, true);
+    }
+  }
+
   // ---------- 4. 清空 ----------
   async function clearAll() {
     const first = confirm('這會刪除這台裝置上「所有」交易、物價、商品與店鋪紀錄，且無法復原。\n\n建議先匯出 JSON 備份。要繼續嗎？');
@@ -785,6 +1535,27 @@ html[data-theme="dark"] {
       if (file) importJson(file);
       e.target.value = '';
     });
+
+    // 網購訂單 JSON 匯入
+    document.getElementById('shopFile').addEventListener('change', e => {
+      const file = e.target.files && e.target.files[0];
+      if (file) handleShopFile(file);
+      e.target.value = '';
+    });
+    document.getElementById('shopPreviewBtn').addEventListener('click', previewShop);
+    document.getElementById('shopImportBtn').addEventListener('click', runShopImport);
+    document.getElementById('shopCancelBtn').addEventListener('click', () => {
+      document.getElementById('shopPreviewWrap').hidden = true;
+      shop.preview = null;
+    });
+    document.getElementById('shopItemsField').addEventListener('change', () => {
+      document.getElementById('shopPreviewWrap').hidden = true;
+      shop.preview = null;
+    });
+    document.getElementById('shopBatchList').addEventListener('click', (e) => {
+      const btn = e.target.closest('button[data-undo]');
+      if (btn) undoBatch(btn.dataset.undo);
+    });
   }
 
   async function init() {
@@ -793,6 +1564,13 @@ html[data-theme="dark"] {
     initCurrencySelects();
     initRates();
     bind();
+
+    const shopCcy = document.getElementById('shopCurrency');
+    shopCcy.innerHTML = CURRENCIES
+      .map(c => `<option value="${c.code}">${c.code} - ${c.name}</option>`).join('');
+    shopCcy.value = 'CNY';
+    renderShopBatches();
+
     await renderInfo();
   }
 

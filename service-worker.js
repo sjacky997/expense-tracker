@@ -19,7 +19,7 @@
 'use strict';
 
 /* ---------- 版本與快取名稱 ---------- */
-const VERSION = 'v11';  // v11：Dashboard 低分支出提示、物價頁可直接評分
+const VERSION = 'v12';  // v12：設定頁匯入網購訂單 JSON（通用映射）
 const APP_CACHE = `app-shell-${VERSION}`;
 const CDN_CACHE = `cdn-${VERSION}`;
 const OFFLINE_FALLBACK = './index.html';
