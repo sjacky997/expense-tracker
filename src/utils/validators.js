@@ -565,7 +565,7 @@ export function validateTransaction(record, options = {}) {
     errors.push(createError('order_id', 'ORDER_ID_TOO_LONG', `訂單編號不可超過 ${limits.maxOrderIdLength} 字`, record.order_id));
   }
   if (record.product_url && !isValidHttpUrl(record.product_url)) {
-    errors.push(createError('product_url', 'INVALID_URL', '商品連結必須是有效的 http(s) URL', record.product_url));
+    errors.push(createError('product_url', 'INVALID_URL', '連結必須是有效的 http(s) URL', record.product_url));
   }
 
   // quantity / shipping_fee_minor
@@ -1069,7 +1069,7 @@ export function validateTransactionForm(form, options = {}) {
   }
 
   if (form.product_url && !isValidHttpUrl(form.product_url)) {
-    errors.push(createError('product_url', 'INVALID_URL', '商品連結必須是有效的 http(s) URL', form.product_url));
+    errors.push(createError('product_url', 'INVALID_URL', '連結必須是有效的 http(s) URL', form.product_url));
   } else if (form.product_url) {
     parsed.product_url = String(form.product_url).trim();
   }

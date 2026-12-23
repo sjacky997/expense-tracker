@@ -471,11 +471,11 @@ html[data-theme="dark"] {
         </div>
 
         <div class="field span-2" id="fUrlField">
-          <label>商品連結 <span class="field-hint">（網購才適用）</span></label>
-          <input type="url" id="fUrl" placeholder="https://...（可選）">
+          <label>連結 <span class="field-hint">（網購／預約才適用）</span></label>
+          <input type="url" id="fUrl" placeholder="https://...（商品頁或預約頁，可選）">
         </div>
         <div class="field" id="fShippingField">
-          <label>運費（原幣）<span class="field-hint">（網購才適用）</span></label>
+          <label>運費（原幣）<span class="field-hint">（網購才適用，服務可留空）</span></label>
           <input type="number" id="fShipping" step="0.01" min="0" placeholder="0">
         </div>
         <div class="field" id="fQtyField">
@@ -1413,7 +1413,7 @@ html[data-theme="dark"] {
       if (platform.value === 'offline') platform.value = 'taobao';
     }
 
-    // 線下交易沒有「商品連結」與「運費」的概念，直接鎖住並清空
+    // 線下交易沒有「連結」與「運費」的概念，直接鎖住並清空
     syncOnlineOnlyFields(isOffline);
   }
 
@@ -1437,7 +1437,7 @@ html[data-theme="dark"] {
       url.placeholder = '線下交易不適用';
       shipping.placeholder = '線下交易不適用';
     } else {
-      url.placeholder = 'https://...（可選）';
+      url.placeholder = 'https://...（商品頁或預約頁，可選）';
       shipping.placeholder = '0';
     }
   }
@@ -1533,7 +1533,7 @@ html[data-theme="dark"] {
     const unit = minorUnitOf(currency);
 
     const originalMinor = Math.round(amountMajor * unit);
-    // 線下交易不記運費與商品連結（欄位已被鎖住，這裡再守一層）；轉帳兩者一律歸零
+    // 線下交易不記運費與連結（欄位已被鎖住，這裡再守一層）；轉帳兩者一律歸零
     const shippingMinor = (isTransfer || channel === 'offline') ? 0 : Math.round(shippingMajor * unit);
     const baseMinor = toBaseMinor(originalMinor, currency, rate);
 

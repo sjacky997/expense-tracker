@@ -19,7 +19,7 @@
 'use strict';
 
 /* ---------- 版本與快取名稱 ---------- */
-const VERSION = 'v9';  // v9：欄位改名為產品／服務、評價卡文案同步
+const VERSION = 'v10';  // v10：表單「連結（網購／預約）」改名，運費提示服務可留空
 const APP_CACHE = `app-shell-${VERSION}`;
 const CDN_CACHE = `cdn-${VERSION}`;
 const OFFLINE_FALLBACK = './index.html';
