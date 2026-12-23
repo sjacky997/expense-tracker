@@ -19,7 +19,7 @@
 'use strict';
 
 /* ---------- 版本與快取名稱 ---------- */
-const VERSION = 'v4';  // v4：交易表單線下時鎖住「商品連結」「運費」
+const VERSION = 'v5';  // v5：交易頁加入轉帳類型與信用卡分期摘要
 const APP_CACHE = `app-shell-${VERSION}`;
 const CDN_CACHE = `cdn-${VERSION}`;
 const OFFLINE_FALLBACK = './index.html';

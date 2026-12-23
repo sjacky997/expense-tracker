@@ -328,6 +328,11 @@ html[data-theme="dark"] {
   const DB_NAME = 'expense_tracker_db';
   const DB_VERSION = 2;
   const STORES = ['transactions', 'price_observations', 'products', 'stores'];
+
+  // 分期計劃在獨立 DB（由 transactions.html 建立），匯出／匯入要一起帶
+  const PLAN_DB_NAME = 'expense_tracker_plans';
+  const PLAN_DB_VERSION = 1;
+  const PLAN_STORE = 'installment_plans';
   const APP_VERSION = '0.1.0';
   const SCHEMA_VERSION = 1;
 
@@ -426,6 +431,22 @@ html[data-theme="dark"] {
       };
       req.onerror = () => reject(req.error);
       req.onblocked = () => reject(new Error('資料庫被其他分頁佔用，請關閉其他分頁後重試'));
+    });
+  }
+
+  function openPlanDB() {
+    return new Promise((resolve, reject) => {
+      const req = indexedDB.open(PLAN_DB_NAME, PLAN_DB_VERSION);
+      req.onupgradeneeded = (e) => {
+        const db = e.target.result;
+        if (!db.objectStoreNames.contains(PLAN_STORE)) {
+          const store = db.createObjectStore(PLAN_STORE, { keyPath: 'id' });
+          store.createIndex('card_name', 'card_name');
+          store.createIndex('first_period', 'first_period');
+        }
+      };
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
     });
   }
 
@@ -558,6 +579,14 @@ html[data-theme="dark"] {
     for (const name of STORES) {
       data[name] = await getAll(db, name);
     }
+    try {
+      const pdb = await openPlanDB();
+      data.installment_plans = await getAll(pdb, PLAN_STORE);
+      pdb.close();
+    } catch (err) {
+      console.warn('[export] 分期計劃讀取失敗', err);
+      data.installment_plans = [];
+    }
     // 維持匯出契約的集合形狀：settings / countries / exchange_rates
     data.settings = [
       { key: 'base_currency', value: 'HKD' },
@@ -649,7 +678,9 @@ html[data-theme="dark"] {
 
       const db = await openDB();
       const incoming = payload.data || {};
-      const summary = STORES.map(name => `${name}: ${(incoming[name] || []).length}`).join('\n');
+      const summary = STORES.map(name => `${name}: ${(incoming[name] || []).length}`)
+        .concat(`installment_plans: ${(incoming.installment_plans || []).length}`)
+        .join('\n');
 
       const ok = confirm(
         '即將匯入以下資料（同 id 會被覆蓋，其他既有紀錄保留）：\n\n' +
@@ -659,6 +690,12 @@ html[data-theme="dark"] {
 
       for (const name of STORES) {
         await putMany(db, name, incoming[name] || []);
+      }
+
+      if (Array.isArray(incoming.installment_plans) && incoming.installment_plans.length) {
+        const pdb = await openPlanDB();
+        await putMany(pdb, PLAN_STORE, incoming.installment_plans);
+        pdb.close();
       }
 
       // 偏好一併還原（若匯出檔有帶）
@@ -688,6 +725,15 @@ html[data-theme="dark"] {
     try {
       const db = await openDB();
       for (const name of STORES) await clearStore(db, name);
+
+      try {
+        const pdb = await openPlanDB();
+        await clearStore(pdb, PLAN_STORE);
+        pdb.close();
+      } catch (err) {
+        console.warn('[clear] 分期計劃清空失敗', err);
+      }
+
       await renderInfo();
       toast('所有資料已清空');
     } catch (err) {

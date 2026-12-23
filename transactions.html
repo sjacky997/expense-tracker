@@ -151,6 +151,8 @@ tr:last-child td { border-bottom: 0; }
 }
 .badge-type-income { background: var(--income-soft); color: var(--income); }
 .badge-type-expense { background: var(--expense-soft); color: var(--expense); }
+.badge-type-transfer { background: var(--surface-2); color: var(--muted); }
+.amt-transfer { color: var(--muted); font-weight: 600; }
 .badge-category { background: var(--hover); color: var(--text); }
 .amt-income { color: var(--income); font-weight: 600; }
 .amt-expense { color: var(--expense); font-weight: 600; }
@@ -163,6 +165,7 @@ tr:last-child td { border-bottom: 0; }
 .row-summary .income strong { color: var(--income); }
 .row-summary .expense strong { color: var(--expense); }
 .row-summary .net strong { color: var(--primary); }
+.row-summary .transfer strong { color: var(--muted); }
 .row-summary .count { color: var(--muted); margin-left: auto; }
 
 .empty { text-align: center; padding: 40px 16px; color: var(--muted); }
@@ -215,6 +218,43 @@ html[data-theme="dark"] {
   align-items: center; justify-content: center;
 }
 .btn-icon:hover { border-color: var(--primary); }
+
+[hidden] { display: none !important; }
+
+/* ---------- 分期付款 ---------- */
+.installment-card { margin-bottom: 16px; }
+.installment-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.installment-head h2 { font-size: 15px; margin: 0; }
+.installment-head .spacer { margin-left: auto; }
+.installment-sum { font-size: 13px; color: var(--muted); }
+.installment-sum strong { color: var(--text); font-size: 15px; font-weight: 700; }
+.installment-body { margin-top: 12px; }
+.plan { border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; margin-bottom: 10px; }
+.plan:last-child { margin-bottom: 0; }
+.plan-top { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.plan-title { font-weight: 600; font-size: 14px; }
+.plan-card-name { font-size: 12px; color: var(--muted); }
+.plan-actions { margin-left: auto; display: flex; gap: 6px; }
+.plan-progress { height: 6px; border-radius: 3px; background: var(--surface-2); overflow: hidden; margin: 8px 0 6px; }
+.plan-progress > span { display: block; height: 100%; background: var(--primary); }
+.plan-meta { font-size: 12px; color: var(--muted); display: flex; gap: 14px; flex-wrap: wrap; }
+.plan-meta b { color: var(--text); font-weight: 600; }
+.plan-schedule {
+  margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--border);
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(108px, 1fr)); gap: 6px;
+}
+.period { border: 1px solid var(--border); border-radius: 8px; padding: 6px 8px; font-size: 12px; }
+.period .p-no { color: var(--muted); font-size: 11px; }
+.period .p-amt { font-variant-numeric: tabular-nums; font-weight: 600; }
+.period .p-status { font-size: 11px; font-weight: 600; color: var(--muted); }
+.period.paid { border-color: var(--income); background: var(--income-soft); }
+.period.paid .p-status { color: var(--income); }
+.period.overdue { border-color: var(--expense); background: var(--expense-soft); }
+.period.overdue .p-status { color: var(--expense); }
+.period button { margin-top: 4px; width: 100%; }
+.field-row { display: flex; gap: 8px; }
+.field-row select { flex: 1; min-width: 0; }
+.plan-form { margin-top: 12px; padding-top: 12px; border-top: 1px dashed var(--border); }
 </style>
 <script src="./assets/js/theme.js"></script>
 </head>
@@ -244,6 +284,66 @@ html[data-theme="dark"] {
     </div>
   </div>
 
+  <section class="card installment-card" id="installmentCard">
+    <div class="installment-head">
+      <h2>分期付款</h2>
+      <span class="installment-sum" id="installmentSummary">尚無分期</span>
+      <div class="spacer"></div>
+      <button type="button" class="btn btn-sm" id="toggleInstallmentBtn">展開</button>
+      <button type="button" class="btn btn-sm btn-primary" id="addPlanBtn">新增分期</button>
+    </div>
+
+    <div class="installment-body" id="installmentBody" hidden>
+      <div id="planList"></div>
+      <p class="spec" id="planEmpty">還沒有分期計劃。按「新增分期」建立第一個，就能看到剩餘期數、未還金額與每期狀態。</p>
+    </div>
+
+    <form id="planForm" class="plan-form" hidden autocomplete="off">
+      <div class="form-grid">
+        <div class="field">
+          <label>信用卡 <span class="req">*</span></label>
+          <input type="text" id="pCard" list="accountList" placeholder="例如：Visa 1234" required>
+        </div>
+        <div class="field">
+          <label>項目</label>
+          <input type="text" id="pTitle" placeholder="例如：MacBook Air">
+        </div>
+        <div class="field">
+          <label>總金額（含手續費） <span class="req">*</span></label>
+          <input type="number" id="pTotal" step="0.01" min="0" placeholder="12000" required>
+        </div>
+        <div class="field">
+          <label>期數 <span class="req">*</span></label>
+          <input type="number" id="pPeriods" step="1" min="1" max="120" placeholder="24" required>
+        </div>
+        <div class="field">
+          <label>每期金額</label>
+          <input type="number" id="pPer" step="0.01" min="0" placeholder="自動 = 總額 ÷ 期數">
+        </div>
+        <div class="field">
+          <label>首期月份 <span class="req">*</span></label>
+          <div class="field-row">
+            <select id="pFirstYear"></select>
+            <select id="pFirstMonth"></select>
+          </div>
+        </div>
+        <div class="field">
+          <label>繳款來源</label>
+          <input type="text" id="pFrom" list="accountList" placeholder="預設：銀行戶口">
+        </div>
+        <div class="field">
+          <label>幣別</label>
+          <select id="pCurrency"></select>
+        </div>
+      </div>
+      <div class="form-actions">
+        <span class="calc-hint" id="pPreview">—</span>
+        <button type="button" class="btn" id="cancelPlanBtn">取消</button>
+        <button type="submit" class="btn btn-primary">儲存分期</button>
+      </div>
+    </form>
+  </section>
+
   <div class="card" id="formCard">
     <h2>新增交易</h2>
     <form id="txForm" autocomplete="off">
@@ -257,17 +357,18 @@ html[data-theme="dark"] {
           <div class="seg" id="typeSeg">
             <button type="button" data-type="expense" class="active">支出</button>
             <button type="button" data-type="income">收入</button>
+            <button type="button" data-type="transfer">轉帳</button>
           </div>
           <input type="hidden" id="fType" value="expense">
         </div>
-        <div class="field">
+        <div class="field" id="fChannelField">
           <label>渠道</label>
           <select id="fChannel">
             <option value="offline">線下</option>
             <option value="online">網購</option>
           </select>
         </div>
-        <div class="field">
+        <div class="field" id="fPlatformField">
           <label>平台</label>
           <select id="fPlatform">
             <option value="offline">線下</option>
@@ -282,16 +383,17 @@ html[data-theme="dark"] {
           </select>
         </div>
 
-        <div class="field span-2">
+        <div class="field span-2" id="fStoreField">
           <label>店名 <span class="req">*</span></label>
           <input type="text" id="fStore" list="storeList" placeholder="例如：惠康 / XX旗艦店" required>
           <datalist id="storeList"></datalist>
         </div>
-        <div class="field span-2">
+        <div class="field span-2" id="fProductField">
           <label>產品名</label>
           <input type="text" id="fProduct" list="productList" placeholder="網購建議填寫，例如：藍牙耳機">
           <datalist id="productList"></datalist>
         </div>
+        <datalist id="accountList"></datalist>
 
         <div class="field">
           <label>貨幣 <span class="req">*</span></label>
@@ -301,24 +403,33 @@ html[data-theme="dark"] {
           <label>金額（原幣）<span class="req">*</span></label>
           <input type="number" id="fAmount" step="0.01" min="0" placeholder="0.00" required>
         </div>
-        <div class="field">
+        <div class="field" id="fRateField">
           <label>匯率（1 原幣 = ? HKD）</label>
           <input type="number" id="fRate" step="0.0001" min="0" placeholder="自動帶入">
         </div>
-        <div class="field">
+        <div class="field" id="fBaseField">
           <label>HKD 折算（自動）</label>
           <input type="text" id="fBasePreview" readonly style="background:var(--surface-2); color:var(--muted);">
+        </div>
+
+        <div class="field" id="fFromField" style="display:none;">
+          <label>從 <span class="req">*</span></label>
+          <input type="text" id="fFrom" list="accountList" placeholder="例如：銀行戶口 / 現金 / 八達通">
+        </div>
+        <div class="field" id="fToField" style="display:none;">
+          <label>到 <span class="req">*</span></label>
+          <input type="text" id="fTo" list="accountList" placeholder="例如：Visa 1234 / 支付寶">
         </div>
 
         <div class="field span-2">
           <label>備註</label>
           <input type="text" id="fNote" placeholder="可選">
         </div>
-        <div class="field">
+        <div class="field" id="fCategoryField">
           <label id="fCategoryLabel">支出類型 <span class="req">*</span></label>
           <select id="fCategory" required></select>
         </div>
-        <div class="field">
+        <div class="field" id="fSubcategoryField">
           <label>子分類</label>
           <select id="fSubcategory"></select>
         </div>
@@ -331,7 +442,7 @@ html[data-theme="dark"] {
           <label>運費（原幣）<span class="field-hint">（網購才適用）</span></label>
           <input type="number" id="fShipping" step="0.01" min="0" placeholder="0">
         </div>
-        <div class="field">
+        <div class="field" id="fQtyField">
           <label>數量</label>
           <input type="number" id="fQty" step="1" min="1" placeholder="1">
         </div>
@@ -352,6 +463,7 @@ html[data-theme="dark"] {
       <option value="">全部</option>
       <option value="expense">支出</option>
       <option value="income">收入</option>
+      <option value="transfer">轉帳</option>
     </select>
     <label>分類</label>
     <select id="filterCategory"><option value="">全部</option></select>
@@ -374,7 +486,8 @@ html[data-theme="dark"] {
       <span class="income">收入 <strong id="sumIncome">—</strong></span>
       <span class="expense">支出 <strong id="sumExpense">—</strong></span>
       <span class="net">淨額 <strong id="sumNet">—</strong></span>
-      <span class="spec">（按 HKD 折算顯示）</span>
+      <span class="transfer">轉帳 <strong id="sumTransfer">—</strong></span>
+      <span class="spec">（按 HKD 折算顯示，轉帳不計入收支）</span>
     </div>
     <div class="table-wrap">
       <table id="txTable">
@@ -412,6 +525,11 @@ html[data-theme="dark"] {
   const DB_NAME = 'expense_tracker_db';
   const DB_VERSION = 2;
   const STORE = 'transactions';
+
+  // 分期計劃放獨立 DB：不必動主 DB 版本，其他四頁就算還是舊版也不會 VersionError
+  const PLAN_DB_NAME = 'expense_tracker_plans';
+  const PLAN_DB_VERSION = 1;
+  const PLAN_STORE = 'installment_plans';
 
   const RATE_TO_HKD = {
     HKD: 1, CNY: 1.08, JPY: 0.052, USD: 7.8, TWD: 0.24,
@@ -459,6 +577,7 @@ html[data-theme="dark"] {
 
   const state = {
     transactions: [],
+    plans: [],
     filters: {
       month: '', type: '', category: '', channel: '', currency: '', keyword: '',
     },
@@ -563,6 +682,396 @@ html[data-theme="dark"] {
     });
   }
 
+  // ---------- 分期計劃：DB ----------
+  function openPlanDB() {
+    return new Promise((resolve, reject) => {
+      const req = indexedDB.open(PLAN_DB_NAME, PLAN_DB_VERSION);
+      req.onupgradeneeded = (e) => {
+        const db = e.target.result;
+        if (!db.objectStoreNames.contains(PLAN_STORE)) {
+          const store = db.createObjectStore(PLAN_STORE, { keyPath: 'id' });
+          store.createIndex('card_name', 'card_name');
+          store.createIndex('first_period', 'first_period');
+        }
+      };
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+  }
+
+  // ---------- 分期計劃：計算 ----------
+  function monthIndex(monthKey) {
+    return Number(monthKey.slice(0, 4)) * 12 + (Number(monthKey.slice(5, 7)) - 1);
+  }
+
+  function monthKeyFromIndex(idx) {
+    const y = Math.floor(idx / 12);
+    const m = (idx % 12) + 1;
+    return `${y}-${String(m).padStart(2, '0')}`;
+  }
+
+  function addMonths(monthKey, n) {
+    return monthKeyFromIndex(monthIndex(monthKey) + n);
+  }
+
+  // 每期金額均攤，尾期補差額，確保加總等於總金額（不會因四捨五入少幾毛）
+  function planPeriodList(plan) {
+    const n = Number(plan.periods) || 0;
+    const total = Number(plan.total_minor) || 0;
+    const per = Number(plan.per_period_minor) || (n ? Math.round(total / n) : 0);
+    const list = [];
+    let remaining = total;
+    for (let i = 1; i <= n; i += 1) {
+      const amount = i === n ? remaining : Math.min(per, remaining);
+      list.push({ no: i, month: addMonths(plan.first_period, i - 1), amount_minor: amount });
+      remaining -= amount;
+    }
+    return list;
+  }
+
+  // 已繳期數直接由「帶 plan_id 的轉帳」推導，不另存計數器
+  function planPaidMap(planId) {
+    const map = new Map();
+    state.transactions.forEach((t) => {
+      if (t.deleted_at || t.plan_id !== planId) return;
+      map.set(Number(t.period_no), t);
+    });
+    return map;
+  }
+
+  function planStats(plan) {
+    const periods = planPeriodList(plan);
+    const paid = planPaidMap(plan.id);
+    const thisMonth = todayISO().slice(0, 7);
+    let paidMinor = 0;
+    const unpaid = [];
+    periods.forEach((p) => {
+      const tx = paid.get(p.no);
+      if (tx) paidMinor += Number(tx.original_amount_minor || p.amount_minor);
+      else unpaid.push(p);
+    });
+    const total = Number(plan.total_minor) || 0;
+    return {
+      periods,
+      paid,
+      paidCount: periods.length - unpaid.length,
+      remainingMinor: Math.max(total - paidMinor, 0),
+      remainingPeriods: unpaid.length,
+      overdueCount: unpaid.filter(p => p.month < thisMonth).length,
+      next: unpaid[0] || null,
+      payoffMonth: periods.length ? periods[periods.length - 1].month : plan.first_period,
+      done: unpaid.length === 0,
+    };
+  }
+
+  // ---------- 分期計劃：畫面 ----------
+  function planCardHtml(plan) {
+    const st = planStats(plan);
+    const cur = plan.currency || 'HKD';
+    const pct = st.periods.length ? Math.round((st.paidCount / st.periods.length) * 100) : 0;
+
+    const schedule = st.periods.map((p) => {
+      const paidTx = st.paid.get(p.no);
+      const isOverdue = !paidTx && p.month < todayISO().slice(0, 7);
+      const cls = paidTx ? 'paid' : (isOverdue ? 'overdue' : '');
+      const status = paidTx ? '已繳' : (isOverdue ? '逾期' : '未繳');
+      const action = paidTx
+        ? `<button type="button" class="btn btn-sm" data-plan-unpay="${escapeHtml(plan.id)}" data-period="${p.no}">撤銷</button>`
+        : `<button type="button" class="btn btn-sm" data-plan-pay="${escapeHtml(plan.id)}" data-period="${p.no}">標記已繳</button>`;
+      return `<div class="period ${cls}">
+          <div class="p-no">第 ${p.no}/${st.periods.length} 期 · ${escapeHtml(p.month)}</div>
+          <div class="p-amt">${escapeHtml(fmtMoney(p.amount_minor, cur))}</div>
+          <div class="p-status">${status}</div>
+          ${action}
+        </div>`;
+    }).join('');
+
+    const nextHtml = st.next
+      ? `<span>下一期 <b>${escapeHtml(st.next.month)}</b> · ${escapeHtml(fmtMoney(st.next.amount_minor, cur))}</span>`
+      : '<span><b>已繳清</b></span>';
+
+    return `<div class="plan" data-plan-card="${escapeHtml(plan.id)}">
+      <div class="plan-top">
+        <span class="plan-title">${escapeHtml(plan.title || plan.card_name)}</span>
+        <span class="plan-card-name">${escapeHtml(plan.card_name)}</span>
+        <div class="plan-actions">
+          <button type="button" class="btn btn-sm" data-plan-toggle="${escapeHtml(plan.id)}">排程</button>
+          <button type="button" class="btn btn-sm btn-danger" data-plan-del="${escapeHtml(plan.id)}">刪除</button>
+        </div>
+      </div>
+      <div class="plan-progress"><span style="width:${pct}%"></span></div>
+      <div class="plan-meta">
+        <span>進度 <b>${st.paidCount}/${st.periods.length}</b> 期</span>
+        <span>未還 <b>${escapeHtml(fmtMoney(st.remainingMinor, cur))}</b></span>
+        ${nextHtml}
+        <span>清數 <b>${escapeHtml(st.payoffMonth)}</b></span>
+      </div>
+      <div class="plan-schedule" data-plan-schedule="${escapeHtml(plan.id)}" hidden>${schedule}</div>
+    </div>`;
+  }
+
+  function renderInstallments() {
+    const plans = state.plans.filter(p => !p.deleted_at);
+    const sumEl = document.getElementById('installmentSummary');
+    const listEl = document.getElementById('planList');
+    const emptyEl = document.getElementById('planEmpty');
+    if (!sumEl || !listEl) return;
+
+    if (!plans.length) {
+      sumEl.textContent = '尚無分期';
+      listEl.innerHTML = '';
+      emptyEl.hidden = false;
+      return;
+    }
+    emptyEl.hidden = true;
+
+    // 目前只按 HKD 合計（計劃預設幣別就是 HKD）；非同幣計劃仍各自顯示自己的金額
+    let remaining = 0;
+    let remainingPeriods = 0;
+    let overdue = 0;
+    plans.forEach((p) => {
+      const st = planStats(p);
+      const cur = p.currency || 'HKD';
+      remaining += toBaseMinor(st.remainingMinor, cur, rateFor(cur));
+      remainingPeriods += st.remainingPeriods;
+      overdue += st.overdueCount;
+    });
+    sumEl.innerHTML = `未還 <strong>${escapeHtml(fmtMoney(remaining, 'HKD'))}</strong> · 剩 ${remainingPeriods} 期`
+      + (overdue ? ` · <span style="color:var(--expense)">${overdue} 期逾期</span>` : '');
+
+    listEl.innerHTML = plans
+      .slice()
+      .sort((a, b) => String(a.first_period).localeCompare(String(b.first_period)))
+      .map(planCardHtml)
+      .join('');
+  }
+
+  async function markPlanPaid(planId, periodNo) {
+    const plan = state.plans.find(p => p.id === planId);
+    if (!plan) return;
+    const period = planPeriodList(plan).find(p => p.no === Number(periodNo));
+    if (!period) return;
+
+    const cur = plan.currency || 'HKD';
+    const rate = rateFor(cur);
+    const date = todayISO();
+    const [y, m] = date.split('-');
+    const tx = {
+      id: uuid(),
+      date,
+      month_key: `${y}-${m}`,
+      year_key: y,
+      type: 'transfer',
+      category: '',
+      subcategory: '',
+      channel: '',
+      platform: '',
+      store_name: '',
+      product_name: '',
+      transfer_from: plan.payment_account || '銀行戶口',
+      transfer_to: plan.card_name,
+      original_currency: cur,
+      original_amount_minor: period.amount_minor,
+      exchange_rate: rate,
+      exchange_rate_date: date,
+      base_currency: 'HKD',
+      base_amount_minor: toBaseMinor(period.amount_minor, cur, rate),
+      shipping_fee_minor: 0,
+      quantity: 1,
+      product_url: '',
+      note: `分期 ${plan.title || plan.card_name} 第 ${period.no}/${plan.periods} 期`,
+      plan_id: plan.id,
+      period_no: period.no,
+      created_at: nowISO(),
+      updated_at: nowISO(),
+      deleted_at: null,
+    };
+    const db = await openDB();
+    await put(db, STORE, tx);
+    db.close();
+    toast(`第 ${period.no} 期已標記已繳`);
+    await refresh();
+  }
+
+  async function undoPlanPaid(planId, periodNo) {
+    const tx = state.transactions.find(t =>
+      !t.deleted_at && t.plan_id === planId && Number(t.period_no) === Number(periodNo));
+    if (!tx) return;
+    if (!confirm(`撤銷第 ${periodNo} 期的繳款紀錄？對應的轉帳會一起刪除。`)) return;
+    const db = await openDB();
+    tx.deleted_at = nowISO();
+    tx.updated_at = nowISO();
+    await put(db, STORE, tx);
+    db.close();
+    toast('已撤銷');
+    await refresh();
+  }
+
+  async function deletePlan(planId) {
+    const plan = state.plans.find(p => p.id === planId);
+    if (!plan) return;
+    if (!confirm(`刪除分期「${plan.title || plan.card_name}」？\n已產生的繳款轉帳會保留在交易紀錄裡。`)) return;
+    const db = await openPlanDB();
+    await put(db, PLAN_STORE, { ...plan, deleted_at: nowISO(), updated_at: nowISO() });
+    db.close();
+    toast('分期已刪除');
+    await refresh();
+  }
+
+  async function handlePlanSubmit(e) {
+    e.preventDefault();
+    const card = document.getElementById('pCard').value.trim();
+    const title = document.getElementById('pTitle').value.trim();
+    const totalMajor = parseFloat(document.getElementById('pTotal').value);
+    const periods = parseInt(document.getElementById('pPeriods').value, 10);
+    const perMajor = parseFloat(document.getElementById('pPer').value);
+    const first = readPlanFirst();
+    const fromAccount = document.getElementById('pFrom').value.trim() || '銀行戶口';
+    const cur = document.getElementById('pCurrency').value || 'HKD';
+
+    if (!card || !isFinite(totalMajor) || totalMajor <= 0 || !periods || periods < 1 || !first) {
+      toast('請填寫信用卡、總金額、期數與首期月份');
+      return;
+    }
+
+    const unit = minorUnitOf(cur);
+    const totalMinor = Math.round(totalMajor * unit);
+    const plan = {
+      id: uuid(),
+      card_name: card,
+      title,
+      total_minor: totalMinor,
+      periods,
+      per_period_minor: isFinite(perMajor) && perMajor > 0
+        ? Math.round(perMajor * unit)
+        : Math.round(totalMinor / periods),
+      first_period: first,
+      payment_account: fromAccount,
+      currency: cur,
+      created_at: nowISO(),
+      updated_at: nowISO(),
+      deleted_at: null,
+    };
+
+    const db = await openPlanDB();
+    await put(db, PLAN_STORE, plan);
+    db.close();
+
+    const form = document.getElementById('planForm');
+    form.reset();
+    form.hidden = true;
+    document.getElementById('installmentBody').hidden = false;
+    document.getElementById('toggleInstallmentBtn').textContent = '收合';
+    toast('分期計劃已建立');
+    await refresh();
+  }
+
+  // 類型切換：轉帳只留「日期 / 金額 / 幣別 / 匯率 / 從 / 到 / 備註」
+  function syncTypeFields(type) {
+    const isTransfer = type === 'transfer';
+    const show = (id, visible) => {
+      const el = document.getElementById(id);
+      if (el) el.style.display = visible ? '' : 'none';
+    };
+    ['fChannelField', 'fPlatformField', 'fStoreField', 'fProductField',
+      'fCategoryField', 'fSubcategoryField', 'fQtyField', 'fUrlField', 'fShippingField']
+      .forEach(id => show(id, !isTransfer));
+    ['fFromField', 'fToField'].forEach(id => show(id, isTransfer));
+
+    const store = document.getElementById('fStore');
+    const cat = document.getElementById('fCategory');
+    const from = document.getElementById('fFrom');
+    const to = document.getElementById('fTo');
+    if (store) store.required = !isTransfer;
+    if (cat) cat.required = !isTransfer;
+    if (from) from.required = isTransfer;
+    if (to) to.required = isTransfer;
+  }
+
+  function fillPlanFirstSelects() {
+    const yEl = document.getElementById('pFirstYear');
+    const mEl = document.getElementById('pFirstMonth');
+    if (!yEl || !mEl || yEl.options.length) return;
+    const nowY = Number(todayISO().slice(0, 4));
+    for (let y = 2024; y <= nowY + 10; y += 1) yEl.add(new Option(`${y} 年`, String(y)));
+    for (let m = 1; m <= 12; m += 1) mEl.add(new Option(`${m} 月`, String(m).padStart(2, '0')));
+    const [curY, curM] = todayISO().split('-');
+    yEl.value = curY;
+    mEl.value = curM;
+  }
+
+  function readPlanFirst() {
+    const y = document.getElementById('pFirstYear').value;
+    const m = document.getElementById('pFirstMonth').value;
+    return y && m ? `${y}-${m}` : '';
+  }
+
+  function bindInstallments() {
+    fillPlanFirstSelects();
+    const card = document.getElementById('installmentCard');
+    const body = document.getElementById('installmentBody');
+    const toggleBtn = document.getElementById('toggleInstallmentBtn');
+    const planForm = document.getElementById('planForm');
+
+    toggleBtn.addEventListener('click', () => {
+      body.hidden = !body.hidden;
+      toggleBtn.textContent = body.hidden ? '展開' : '收合';
+    });
+
+    document.getElementById('addPlanBtn').addEventListener('click', () => {
+      body.hidden = false;
+      toggleBtn.textContent = '收合';
+      planForm.hidden = false;
+      fillPlanFirstSelects();
+      const [curY, curM] = todayISO().split('-');
+      document.getElementById('pFirstYear').value = curY;
+      document.getElementById('pFirstMonth').value = curM;
+      document.getElementById('pCard').focus();
+    });
+
+    document.getElementById('cancelPlanBtn').addEventListener('click', () => {
+      planForm.hidden = true;
+      planForm.reset();
+      const [curY, curM] = todayISO().split('-');
+      document.getElementById('pFirstYear').value = curY;
+      document.getElementById('pFirstMonth').value = curM;
+    });
+
+    planForm.addEventListener('submit', handlePlanSubmit);
+
+    const syncPreview = () => {
+      const total = parseFloat(document.getElementById('pTotal').value);
+      const periods = parseInt(document.getElementById('pPeriods').value, 10);
+      const hint = document.getElementById('pPreview');
+      if (isFinite(total) && total > 0 && periods > 0) {
+        hint.innerHTML = `每期約 <strong>${(total / periods).toFixed(2)}</strong>，共 ${periods} 期`;
+      } else {
+        hint.textContent = '—';
+      }
+    };
+    ['pTotal', 'pPeriods'].forEach((id) => {
+      document.getElementById(id).addEventListener('input', syncPreview);
+    });
+
+    card.addEventListener('click', (e) => {
+      const toggle = e.target.closest('[data-plan-toggle]');
+      if (toggle) {
+        const panel = card.querySelector(`[data-plan-schedule="${toggle.dataset.planToggle}"]`);
+        if (panel) {
+          panel.hidden = !panel.hidden;
+          toggle.textContent = panel.hidden ? '排程' : '收起排程';
+        }
+        return;
+      }
+      const pay = e.target.closest('[data-plan-pay]');
+      if (pay) { markPlanPaid(pay.dataset.planPay, pay.dataset.period); return; }
+      const unpay = e.target.closest('[data-plan-unpay]');
+      if (unpay) { undoPlanPaid(unpay.dataset.planUnpay, unpay.dataset.period); return; }
+      const del = e.target.closest('[data-plan-del]');
+      if (del) deletePlan(del.dataset.planDel);
+    });
+  }
+
   function rateFor(currency) {
     return RATE_TO_HKD[currency] || 1;
   }
@@ -585,6 +1094,13 @@ html[data-theme="dark"] {
       CURRENCIES.map(c => `<option value="${c.code}">${c.code}</option>`).join('');
 
     document.getElementById('filterMonth').value = '';
+
+    const planCur = document.getElementById('pCurrency');
+    if (planCur && !planCur.options.length) {
+      planCur.innerHTML = CURRENCIES.map(c =>
+        `<option value="${c.code}">${c.code} - ${c.name}</option>`).join('');
+      planCur.value = 'HKD';
+    }
   }
 
   // ---------- 類型與分類聯動 ----------
@@ -629,7 +1145,10 @@ html[data-theme="dark"] {
       if (!btn) return;
       seg.querySelectorAll('button').forEach(b => b.classList.toggle('active', b === btn));
       hidden.value = btn.dataset.type;
+      syncTypeFields(btn.dataset.type);
+      if (btn.dataset.type === 'transfer') return;
       initCategoryOptions(btn.dataset.type);
+      syncPlatformByChannel();
     });
   }
 
@@ -745,12 +1264,24 @@ html[data-theme="dark"] {
     const productUrl = document.getElementById('fUrl').value.trim();
     const shippingMajor = parseFloat(document.getElementById('fShipping').value) || 0;
     const qty = parseInt(document.getElementById('fQty').value, 10) || 1;
-    if (!date || !storeName || !currency || !category || !isFinite(amountMajor) || amountMajor < 0) {
+    const fromAccount = document.getElementById('fFrom').value.trim();
+    const toAccount = document.getElementById('fTo').value.trim();
+    const isTransfer = type === 'transfer';
+
+    if (isTransfer) {
+      if (!date || !currency || !fromAccount || !toAccount || !isFinite(amountMajor) || amountMajor <= 0) {
+        toast('轉帳請填日期、金額、「從」與「到」');
+        return;
+      }
+    } else if (!date || !storeName || !currency || !category || !isFinite(amountMajor) || amountMajor < 0) {
       toast('請填寫所有必填欄位');
       return;
     }
 
-    if (channel === 'offline') {
+    if (isTransfer) {
+      channel = '';
+      platform = '';
+    } else if (channel === 'offline') {
       platform = 'offline';
     } else if (platform === 'offline') {
       platform = 'taobao';
@@ -760,8 +1291,8 @@ html[data-theme="dark"] {
     const unit = minorUnitOf(currency);
 
     const originalMinor = Math.round(amountMajor * unit);
-    // 線下交易不記運費與商品連結（欄位已被鎖住，這裡再守一層）
-    const shippingMinor = channel === 'offline' ? 0 : Math.round(shippingMajor * unit);
+    // 線下交易不記運費與商品連結（欄位已被鎖住，這裡再守一層）；轉帳兩者一律歸零
+    const shippingMinor = (isTransfer || channel === 'offline') ? 0 : Math.round(shippingMajor * unit);
     const baseMinor = toBaseMinor(originalMinor, currency, rate);
 
     const [y, m] = date.split('-');
@@ -772,12 +1303,14 @@ html[data-theme="dark"] {
       month_key: `${y}-${m}`,
       year_key: y,
       type,
-      category,
-      subcategory,
+      category: isTransfer ? '' : category,
+      subcategory: isTransfer ? '' : subcategory,
       channel,
       platform,
-      store_name: storeName,
-      product_name: productName,
+      store_name: isTransfer ? '' : storeName,
+      product_name: isTransfer ? '' : productName,
+      transfer_from: isTransfer ? fromAccount : '',
+      transfer_to: isTransfer ? toAccount : '',
       original_currency: currency,
       original_amount_minor: originalMinor,
       exchange_rate: rate,
@@ -785,8 +1318,8 @@ html[data-theme="dark"] {
       base_currency: 'HKD',
       base_amount_minor: baseMinor,
       shipping_fee_minor: shippingMinor,
-      quantity: qty,
-      product_url: channel === 'offline' ? '' : productUrl,
+      quantity: isTransfer ? 1 : qty,
+      product_url: (isTransfer || channel === 'offline') ? '' : productUrl,
       note,
       created_at: nowISO(),
       updated_at: nowISO(),
@@ -805,6 +1338,7 @@ html[data-theme="dark"] {
       b.classList.toggle('active', b.dataset.type === 'expense'));
     document.getElementById('fChannel').value = 'offline';
     document.getElementById('fPlatform').value = 'offline';
+    syncTypeFields('expense');
     syncPlatformByChannel();
     initCategoryOptions('expense');
     bindPreviewReset();
@@ -916,11 +1450,12 @@ html[data-theme="dark"] {
     empty.style.display = 'none';
     summary.style.display = '';
 
-    let incomeBase = 0, expenseBase = 0;
+    let incomeBase = 0, expenseBase = 0, transferBase = 0;
     for (const t of rows) {
       const b = t.base_amount_minor || 0;
       if (t.type === 'income') incomeBase += b;
-      else expenseBase += b;
+      else if (t.type === 'expense') expenseBase += b;
+      else transferBase += b;
     }
     const netBase = incomeBase - expenseBase;
 
@@ -928,29 +1463,41 @@ html[data-theme="dark"] {
     document.getElementById('sumIncome').textContent = fmtMoney(incomeBase, 'HKD');
     document.getElementById('sumExpense').textContent = fmtMoney(expenseBase, 'HKD');
     document.getElementById('sumNet').textContent = fmtMoney(netBase, 'HKD');
+    const sumTransfer = document.getElementById('sumTransfer');
+    if (sumTransfer) {
+      sumTransfer.textContent = transferBase ? fmtMoney(transferBase, 'HKD') : '—';
+    }
 
     tbody.innerHTML = rows.map(t => {
+      const isTransfer = t.type === 'transfer';
       const isIncome = t.type === 'income';
-      const typeBadge = isIncome
-        ? '<span class="badge badge-type-income">收入</span>'
-        : '<span class="badge badge-type-expense">支出</span>';
-      const amtClass = isIncome ? 'amt-income' : 'amt-expense';
+      const typeBadge = isTransfer
+        ? '<span class="badge badge-type-transfer">轉帳</span>'
+        : (isIncome
+          ? '<span class="badge badge-type-income">收入</span>'
+          : '<span class="badge badge-type-expense">支出</span>');
+      const amtClass = isTransfer ? 'amt-transfer' : (isIncome ? 'amt-income' : 'amt-expense');
 
       const platformLabel = PLATFORM_LABEL[t.platform] || t.platform || '';
       const isOnline = t.channel === 'online' || (t.platform && t.platform !== 'offline');
-      const channelText = isOnline
-        ? ((platformLabel && platformLabel !== '線下') ? `網購 · ${platformLabel}` : '網購')
-        : '線下';
+      const channelText = isTransfer
+        ? '—'
+        : (isOnline
+          ? ((platformLabel && platformLabel !== '線下') ? `網購 · ${platformLabel}` : '網購')
+          : '線下');
 
       const cat = t.category || '未分類';
       const sub = t.subcategory ? ` · ${t.subcategory}` : '';
-      const catHtml = `<span class="badge badge-category">${escapeHtml(cat)}</span><span class="spec">${escapeHtml(sub)}</span>`;
+      const catHtml = isTransfer
+        ? `<span class="spec">${escapeHtml(t.transfer_from || '—')} → ${escapeHtml(t.transfer_to || '—')}</span>`
+        : `<span class="badge badge-category">${escapeHtml(cat)}</span><span class="spec">${escapeHtml(sub)}</span>`;
 
       const orig = fmtMoney(t.original_amount_minor, t.original_currency);
       const base = fmtMoney(t.base_amount_minor, t.base_currency || 'HKD');
-      const sign = isIncome ? '+' : '−';
+      const sign = isTransfer ? '' : (isIncome ? '+' : '−');
       const rateStr = Number(t.exchange_rate).toFixed(4).replace(/0+$/, '').replace(/\.$/, '');
 
+      const storeCell = t.store_name ? escapeHtml(t.store_name) : '<span class="spec">—</span>';
       const productCell = t.product_name ? escapeHtml(t.product_name) : '<span class="spec">—</span>';
       const noteCell = t.note ? escapeHtml(t.note) : '<span class="spec">—</span>';
 
@@ -960,7 +1507,7 @@ html[data-theme="dark"] {
           <td>${typeBadge}</td>
           <td>${catHtml}</td>
           <td>${escapeHtml(channelText)}</td>
-          <td>${escapeHtml(t.store_name)}</td>
+          <td>${storeCell}</td>
           <td>${productCell}</td>
           <td class="num ${amtClass}">${sign}${escapeHtml(orig)}</td>
           <td class="num">${escapeHtml(rateStr)}</td>
@@ -1090,15 +1637,41 @@ html[data-theme="dark"] {
       stores.map(s => `<option value="${escapeHtml(s)}">`).join('');
     document.getElementById('productList').innerHTML =
       products.map(p => `<option value="${escapeHtml(p)}">`).join('');
+
+    const accounts = new Set();
+    active.forEach((t) => {
+      if (t.transfer_from) accounts.add(t.transfer_from);
+      if (t.transfer_to) accounts.add(t.transfer_to);
+    });
+    state.plans.forEach((p) => {
+      if (p.card_name) accounts.add(p.card_name);
+      if (p.payment_account) accounts.add(p.payment_account);
+    });
+    const accountList = document.getElementById('accountList');
+    if (accountList) {
+      accountList.innerHTML = Array.from(accounts).sort()
+        .map(a => `<option value="${escapeHtml(a)}">`).join('');
+    }
   }
 
   async function refresh() {
     const db = await openDB();
     state.transactions = await getAll(db, STORE);
     db.close();
+
+    try {
+      const pdb = await openPlanDB();
+      state.plans = await getAll(pdb, PLAN_STORE);
+      pdb.close();
+    } catch (err) {
+      console.error('[plans] 讀取失敗', err);
+      state.plans = [];
+    }
+
     renderDatalists();
     renderFilterCategories();
     renderTable();
+    renderInstallments();
   }
 
   function bindEvents() {
@@ -1108,6 +1681,8 @@ html[data-theme="dark"] {
     bindChannelPlatform();
     bindPreview();
     bindFilters();
+    bindInstallments();
+    syncTypeFields('expense');
 
     document.getElementById('toggleFormBtn').addEventListener('click', () => {
       const card = document.getElementById('formCard');

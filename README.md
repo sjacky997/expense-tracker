@@ -60,6 +60,43 @@
 `handleSubmit()` 另有一層守門：線下時 `shipping_fee_minor` 強制 0、`product_url` 強制空字串，
 所以即使有人用 DevTools 解鎖輸入框，也不會把這兩個值寫進 IndexedDB。
 
+## 轉帳與信用卡分期
+
+### 為什麼繳卡數是「轉帳」不是「支出」
+
+刷卡當下已經記過一次支出，繳卡數只是把錢從銀行搬到信用卡，如果再記一次支出就會重複計開支。
+所以交易類型多了第三種 **轉帳**（`type = 'transfer'`），只記「從 → 到」，不進收支統計：
+
+- 表單切到「轉帳」時，渠道／平台／店名／產品／分類／數量／商品連結／運費全部隱藏並取消必填，
+  改顯示「從」「到」兩個欄位（皆必填，有 `<datalist>` 自動提示用過的帳戶）。
+- 寫入時 `channel`、`platform`、`category`、`store_name` 一律清空，金額只放在
+  `transfer_from` / `transfer_to`。
+- 列表的分類欄顯示「銀行戶口 → Visa 1234」，渠道欄顯示「—」，小計多一欄「轉帳」（不計入淨額）。
+
+### 分期計劃（算「還有幾期」）
+
+分期還款需要「計劃」物件才有辦法算剩餘期數，所以交易頁頂部有一張 **分期付款** 卡（可收合）：
+
+1. 「新增分期」填：信用卡、項目、總金額（含手續費）、期數、（可選）每期金額、首期年月、繳款來源、幣別。
+2. 卡片即時顯示：進度 `3/24 期`、未還金額、下一期月份與金額、清數月份，以及一條進度條。
+3. 點「排程」展開每一期：`第 7/24 期 · 2027-01`、金額、狀態（已繳／未繳／逾期），
+   每格有「標記已繳」或「撤銷」。
+
+計算規則：
+
+- 剩餘期數 = 總期數 − 已繳筆數；未還金額 = 總金額 − Σ 已繳（下限 0）
+- 清數月 = 首期月 + 期數 − 1
+- 每期金額均攤、**尾期補差額**，確保 Σ 每期 = 總金額（除不盡不會少幾毛）
+- 逾期 = 期別月份早於本月且未繳
+- 「標記已繳」不是另存計數器，而是產生一筆 `type='transfer'` 的交易並帶 `plan_id` + `period_no`；
+  所以已繳狀態完全由交易紀錄推導，撤銷就是軟刪除那筆轉帳，兩邊永遠一致
+
+儲存位置：分期計劃放在 **獨立 IndexedDB** `expense_tracker_plans` v1（store `installment_plans`），
+不動主 DB `expense_tracker_db` 的版本，避免五頁版本不同步造成 `VersionError`。
+設定頁的匯出／匯入／清空都已涵蓋 `installment_plans`。
+
+> 尚未做（刻意留給下一輪）：每期金額逐期覆寫（首期含手續費的個案）、Dashboard 上的逾期提示。
+
 ## Dashboard 年月選擇
 
 Dashboard 的「月／年」兩段切換各自有一份年份清單，規則統一在 `availableYears()`：
@@ -139,6 +176,8 @@ expense-tracker/
 - 金額三層：`original_currency` + `original_amount_minor` → `exchange_rate` → `base_currency` + `base_amount_minor`。
 - 交易分類為兩級：`category` / `subcategory`（餐飲、居住、交通、購物、休閒娛樂、其他）。
 - 渠道與平台連動：`channel = offline` 時 `platform` 強制為 `offline`，表單不可選其他平台。
+- 轉帳：`type = 'transfer'`，用 `transfer_from` / `transfer_to` 記錄流向；若由分期產生，另帶 `plan_id` / `period_no`。
+- 分期計劃：獨立 DB `expense_tracker_plans`（v1，store `installment_plans`，keyPath `id`），欄位 `card_name`、`title`、`total_minor`、`periods`、`per_period_minor`、`first_period`、`payment_account`、`currency`。
 
 完整欄位與索引見 [`docs/data-model.md`](docs/data-model.md)。
 
@@ -157,10 +196,13 @@ expense-tracker/
     "products": [],
     "exchange_rates": [],
     "transactions": [],
-    "price_observations": []
+    "price_observations": [],
+    "installment_plans": []
   }
 }
 ```
+
+`installment_plans` 來自獨立 DB `expense_tracker_plans`，匯出時一併帶上（舊備份沒有這個鍵也能匯入）。
 
 規格細節見 [`docs/export-format.md`](docs/export-format.md)。
 
