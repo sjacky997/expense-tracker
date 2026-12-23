@@ -253,6 +253,15 @@ html[data-theme="dark"] {
 .period.overdue .p-status { color: var(--expense); }
 .period button { margin-top: 4px; width: 100%; }
 .field-row { display: flex; gap: 8px; }
+.check-inline { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text); font-weight: 500; cursor: pointer; }
+.check-inline input { width: auto; margin: 0; }
+.period-grid-wrap { margin-top: 8px; }
+.period-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 6px; }
+.period-grid .pg { display: flex; flex-direction: column; gap: 2px; }
+.period-grid .pg label { font-size: 11px; color: var(--muted); }
+.period-grid .pg input { width: 100%; padding: 5px 7px; font-size: 12px; }
+#pGridHint.bad { color: var(--expense); }
+.hint-row { display: flex; align-items: center; gap: 8px; margin-top: 6px; flex-wrap: wrap; }
 .field-row select { flex: 1; min-width: 0; }
 .plan-form { margin-top: 12px; padding-top: 12px; border-top: 1px dashed var(--border); }
 </style>
@@ -299,6 +308,7 @@ html[data-theme="dark"] {
     </div>
 
     <form id="planForm" class="plan-form" hidden autocomplete="off">
+      <input type="hidden" id="pEditId">
       <div class="form-grid">
         <div class="field">
           <label>信用卡 <span class="req">*</span></label>
@@ -320,6 +330,16 @@ html[data-theme="dark"] {
           <label>每期金額</label>
           <input type="number" id="pPer" step="0.01" min="0" placeholder="自動 = 總額 ÷ 期數">
         </div>
+        <div class="field span-4">
+          <label class="check-inline"><input type="checkbox" id="pCustomAmounts"> 逐期自訂金額（例：首期含手續費）</label>
+          <div class="period-grid-wrap" id="pPeriodGridWrap" hidden>
+            <div class="period-grid" id="pPeriodGrid"></div>
+            <div class="hint-row">
+              <div class="spec" id="pGridHint">—</div>
+              <button type="button" class="btn btn-sm" id="pFixLast" hidden>差額補到尾期</button>
+            </div>
+          </div>
+        </div>
         <div class="field">
           <label>首期月份 <span class="req">*</span></label>
           <div class="field-row">
@@ -339,7 +359,7 @@ html[data-theme="dark"] {
       <div class="form-actions">
         <span class="calc-hint" id="pPreview">—</span>
         <button type="button" class="btn" id="cancelPlanBtn">取消</button>
-        <button type="submit" class="btn btn-primary">儲存分期</button>
+        <button type="submit" class="btn btn-primary" id="planSubmitBtn">儲存分期</button>
       </div>
     </form>
   </section>
@@ -714,19 +734,34 @@ html[data-theme="dark"] {
     return monthKeyFromIndex(monthIndex(monthKey) + n);
   }
 
-  // 每期金額均攤，尾期補差額，確保加總等於總金額（不會因四捨五入少幾毛）
-  function planPeriodList(plan) {
+  // 每期金額：先用逐期覆寫（長度合期數、加總等於總額才算數），否則均攤、尾期補差額
+  function planAmountList(plan) {
     const n = Number(plan.periods) || 0;
     const total = Number(plan.total_minor) || 0;
+    const overrides = Array.isArray(plan.period_amounts) ? plan.period_amounts : null;
+
+    if (overrides && n > 0 && overrides.length === n) {
+      const clean = overrides.map(a => Math.max(Math.round(Number(a) || 0), 0));
+      if (clean.reduce((sum, a) => sum + a, 0) === total) return clean;
+    }
+
     const per = Number(plan.per_period_minor) || (n ? Math.round(total / n) : 0);
     const list = [];
     let remaining = total;
     for (let i = 1; i <= n; i += 1) {
       const amount = i === n ? remaining : Math.min(per, remaining);
-      list.push({ no: i, month: addMonths(plan.first_period, i - 1), amount_minor: amount });
+      list.push(amount);
       remaining -= amount;
     }
     return list;
+  }
+
+  function planPeriodList(plan) {
+    return planAmountList(plan).map((amount, i) => ({
+      no: i + 1,
+      month: addMonths(plan.first_period, i),
+      amount_minor: amount,
+    }));
   }
 
   // 已繳期數直接由「帶 plan_id 的轉帳」推導，不另存計數器
@@ -796,6 +831,7 @@ html[data-theme="dark"] {
         <span class="plan-card-name">${escapeHtml(plan.card_name)}</span>
         <div class="plan-actions">
           <button type="button" class="btn btn-sm" data-plan-toggle="${escapeHtml(plan.id)}">排程</button>
+          <button type="button" class="btn btn-sm" data-plan-edit="${escapeHtml(plan.id)}">編輯</button>
           <button type="button" class="btn btn-sm btn-danger" data-plan-del="${escapeHtml(plan.id)}">刪除</button>
         </div>
       </div>
@@ -928,6 +964,7 @@ html[data-theme="dark"] {
     const first = readPlanFirst();
     const fromAccount = document.getElementById('pFrom').value.trim() || '銀行戶口';
     const cur = document.getElementById('pCurrency').value || 'HKD';
+    const editId = document.getElementById('pEditId').value;
 
     if (!card || !isFinite(totalMajor) || totalMajor <= 0 || !periods || periods < 1 || !first) {
       toast('請填寫信用卡、總金額、期數與首期月份');
@@ -936,8 +973,32 @@ html[data-theme="dark"] {
 
     const unit = minorUnitOf(cur);
     const totalMinor = Math.round(totalMajor * unit);
+
+    // 逐期自訂金額：長度要合期數，加總要等於總金額（差一元都不放行）
+    let amounts = null;
+    if (document.getElementById('pCustomAmounts').checked) {
+      amounts = readGridAmounts();
+      if (amounts.length !== periods) {
+        toast('期數已改變，請重新確認逐期金額');
+        return;
+      }
+      const sum = amounts.reduce((acc, a) => acc + a, 0);
+      if (sum !== totalMinor) {
+        toast(`逐期合計 ${fmtMoney(sum, cur)} 與總金額 ${fmtMoney(totalMinor, cur)} 不符`);
+        return;
+      }
+    }
+
+    const existing = editId ? state.plans.find(p => p.id === editId) : null;
+    if (existing && Number(existing.periods) !== periods) {
+      const paidCount = planStats(existing).paidCount;
+      if (paidCount > 0 && !confirm(`期數由 ${existing.periods} 改成 ${periods}，已繳的 ${paidCount} 期編號可能對不上。仍要更新？`)) {
+        return;
+      }
+    }
+
     const plan = {
-      id: uuid(),
+      id: existing ? existing.id : uuid(),
       card_name: card,
       title,
       total_minor: totalMinor,
@@ -945,10 +1006,11 @@ html[data-theme="dark"] {
       per_period_minor: isFinite(perMajor) && perMajor > 0
         ? Math.round(perMajor * unit)
         : Math.round(totalMinor / periods),
+      period_amounts: amounts,
       first_period: first,
       payment_account: fromAccount,
       currency: cur,
-      created_at: nowISO(),
+      created_at: existing ? existing.created_at : nowISO(),
       updated_at: nowISO(),
       deleted_at: null,
     };
@@ -957,12 +1019,10 @@ html[data-theme="dark"] {
     await put(db, PLAN_STORE, plan);
     db.close();
 
-    const form = document.getElementById('planForm');
-    form.reset();
-    form.hidden = true;
+    resetPlanForm();
     document.getElementById('installmentBody').hidden = false;
     document.getElementById('toggleInstallmentBtn').textContent = '收合';
-    toast('分期計劃已建立');
+    toast(existing ? '分期計劃已更新' : '分期計劃已建立');
     await refresh();
   }
 
@@ -986,6 +1046,135 @@ html[data-theme="dark"] {
     if (cat) cat.required = !isTransfer;
     if (from) from.required = isTransfer;
     if (to) to.required = isTransfer;
+  }
+
+  // ---------- 逐期金額編輯格 ----------
+  let gridEdited = false;
+
+  function buildPeriodGrid(prefill) {
+    const grid = document.getElementById('pPeriodGrid');
+    if (!grid) return;
+
+    const periods = parseInt(document.getElementById('pPeriods').value, 10) || 0;
+    const cur = document.getElementById('pCurrency').value || 'HKD';
+    const unit = minorUnitOf(cur);
+    const totalMajor = parseFloat(document.getElementById('pTotal').value);
+    const totalMinor = isFinite(totalMajor) ? Math.round(totalMajor * unit) : 0;
+    const perMajor = parseFloat(document.getElementById('pPer').value);
+    const rawPer = isFinite(perMajor) && perMajor > 0 ? Math.round(perMajor * unit) : 0;
+    // 每期金額乘期數已超過總額（例如改了期數），就當作沒填，改用均攤
+    const perMinor = rawPer > 0 && rawPer * periods <= totalMinor ? rawPer : 0;
+
+    if (!periods || periods < 1 || periods > 120) {
+      grid.innerHTML = '<p class="spec">先填期數（1–120），再逐期調整金額。</p>';
+      updateGridHint();
+      return;
+    }
+
+    const base = Array.isArray(prefill) && prefill.length === periods
+      ? prefill
+      : planAmountList({ periods, total_minor: totalMinor, per_period_minor: perMinor });
+
+    grid.innerHTML = base.map((amount, i) => `
+      <div class="pg">
+        <label>第 ${i + 1} 期</label>
+        <input type="number" step="0.01" min="0" data-period-idx="${i}" value="${(amount / unit).toFixed(2)}">
+      </div>`).join('');
+
+    gridEdited = Array.isArray(prefill) && prefill.length === periods;
+    updateGridHint();
+  }
+
+  function readGridAmounts() {
+    const cur = document.getElementById('pCurrency').value || 'HKD';
+    const unit = minorUnitOf(cur);
+    return Array.from(document.querySelectorAll('#pPeriodGrid input[data-period-idx]'))
+      .sort((a, b) => Number(a.dataset.periodIdx) - Number(b.dataset.periodIdx))
+      .map(el => Math.max(Math.round((parseFloat(el.value) || 0) * unit), 0));
+  }
+
+  function updateGridHint() {
+    const hint = document.getElementById('pGridHint');
+    if (!hint) return;
+    const cur = document.getElementById('pCurrency').value || 'HKD';
+    const unit = minorUnitOf(cur);
+    const totalMajor = parseFloat(document.getElementById('pTotal').value);
+    const totalMinor = isFinite(totalMajor) ? Math.round(totalMajor * unit) : 0;
+    const amounts = readGridAmounts();
+
+    if (!amounts.length) {
+      hint.textContent = '—';
+      hint.classList.remove('bad');
+      const fixBtnEmpty = document.getElementById('pFixLast');
+      if (fixBtnEmpty) fixBtnEmpty.hidden = true;
+      return;
+    }
+    const sum = amounts.reduce((acc, a) => acc + a, 0);
+    const diff = sum - totalMinor;
+    hint.classList.toggle('bad', diff !== 0);
+    const fixBtn = document.getElementById('pFixLast');
+    if (fixBtn) fixBtn.hidden = diff === 0;
+    hint.textContent = `逐期合計 ${fmtMoney(sum, cur)}`
+      + (diff === 0
+        ? '，與總金額相符'
+        : `，與總金額相差 ${fmtMoney(Math.abs(diff), cur)}${diff > 0 ? '（多）' : '（少）'}`);
+  }
+
+  function openPlanForm(plan) {
+    const form = document.getElementById('planForm');
+    document.getElementById('installmentBody').hidden = false;
+    document.getElementById('toggleInstallmentBtn').textContent = '收合';
+    form.hidden = false;
+    fillPlanFirstSelects();
+
+    const cur = plan ? (plan.currency || 'HKD') : 'HKD';
+    const unit = minorUnitOf(cur);
+    document.getElementById('pEditId').value = plan ? plan.id : '';
+    document.getElementById('planSubmitBtn').textContent = plan ? '更新分期' : '儲存分期';
+    document.getElementById('pCurrency').value = cur;
+    document.getElementById('pCard').value = plan ? (plan.card_name || '') : '';
+    document.getElementById('pTitle').value = plan ? (plan.title || '') : '';
+    document.getElementById('pTotal').value = plan ? (plan.total_minor / unit).toFixed(2) : '';
+    document.getElementById('pPeriods').value = plan ? plan.periods : '';
+    // 只有「每期金額剛好等於總額 ÷ 期數」才回填，否則留空讓它自動均攤（換期數時不會算出奇怪的尾差）
+    const evenPer = plan ? Math.round(plan.total_minor / plan.periods) : 0;
+    document.getElementById('pPer').value = plan && plan.per_period_minor === evenPer
+      ? (evenPer / unit).toFixed(2) : '';
+    document.getElementById('pFrom').value = plan ? (plan.payment_account || '') : '';
+
+    const [y, m] = plan ? String(plan.first_period).split('-') : todayISO().split('-');
+    document.getElementById('pFirstYear').value = y;
+    document.getElementById('pFirstMonth').value = m;
+
+    const custom = !!(plan && Array.isArray(plan.period_amounts) && plan.period_amounts.length);
+    document.getElementById('pCustomAmounts').checked = custom;
+    document.getElementById('pPeriodGridWrap').hidden = !custom;
+    gridEdited = false;
+    if (custom) buildPeriodGrid(plan.period_amounts);
+
+    document.getElementById('pPreview').textContent = '—';
+    document.getElementById('pCard').focus();
+  }
+
+  function resetPlanForm() {
+    const form = document.getElementById('planForm');
+    form.reset();
+    form.hidden = true;
+    document.getElementById('pEditId').value = '';
+    document.getElementById('planSubmitBtn').textContent = '儲存分期';
+    document.getElementById('pCustomAmounts').checked = false;
+    document.getElementById('pPeriodGridWrap').hidden = true;
+    document.getElementById('pPeriodGrid').innerHTML = '';
+    document.getElementById('pGridHint').textContent = '—';
+    document.getElementById('pGridHint').classList.remove('bad');
+    document.getElementById('pPreview').textContent = '—';
+    gridEdited = false;
+  }
+
+  function editPlan(planId) {
+    const plan = state.plans.find(p => p.id === planId && !p.deleted_at);
+    if (!plan) return;
+    openPlanForm(plan);
   }
 
   function fillPlanFirstSelects() {
@@ -1018,23 +1207,43 @@ html[data-theme="dark"] {
       toggleBtn.textContent = body.hidden ? '展開' : '收合';
     });
 
-    document.getElementById('addPlanBtn').addEventListener('click', () => {
-      body.hidden = false;
-      toggleBtn.textContent = '收合';
-      planForm.hidden = false;
-      fillPlanFirstSelects();
-      const [curY, curM] = todayISO().split('-');
-      document.getElementById('pFirstYear').value = curY;
-      document.getElementById('pFirstMonth').value = curM;
-      document.getElementById('pCard').focus();
+    document.getElementById('addPlanBtn').addEventListener('click', () => openPlanForm(null));
+
+    document.getElementById('cancelPlanBtn').addEventListener('click', resetPlanForm);
+
+    // 逐期自訂金額：勾選才顯示，預設帶入均攤結果
+    document.getElementById('pCustomAmounts').addEventListener('change', (e) => {
+      const wrap = document.getElementById('pPeriodGridWrap');
+      wrap.hidden = !e.target.checked;
+      if (e.target.checked) buildPeriodGrid();
+      else {
+        gridEdited = false;
+        document.getElementById('pPeriodGrid').innerHTML = '';
+        updateGridHint();
+      }
     });
 
-    document.getElementById('cancelPlanBtn').addEventListener('click', () => {
-      planForm.hidden = true;
-      planForm.reset();
-      const [curY, curM] = todayISO().split('-');
-      document.getElementById('pFirstYear').value = curY;
-      document.getElementById('pFirstMonth').value = curM;
+    document.getElementById('pPeriodGrid').addEventListener('input', () => {
+      gridEdited = true;
+      updateGridHint();
+    });
+
+    // 差額一鍵補到尾期（首期含手續費時，除不盡的零頭不用自己算）
+    document.getElementById('pFixLast').addEventListener('click', () => {
+      const inputs = Array.from(document.querySelectorAll('#pPeriodGrid input[data-period-idx]'));
+      if (!inputs.length) return;
+      const cur = document.getElementById('pCurrency').value || 'HKD';
+      const unit = minorUnitOf(cur);
+      const totalMajor = parseFloat(document.getElementById('pTotal').value);
+      const totalMinor = isFinite(totalMajor) ? Math.round(totalMajor * unit) : 0;
+      const sum = readGridAmounts().reduce((acc, a) => acc + a, 0);
+      const diff = totalMinor - sum;
+      if (!diff) return;
+      const last = inputs[inputs.length - 1];
+      const nextMinor = Math.max(Math.round((parseFloat(last.value) || 0) * unit) + diff, 0);
+      last.value = (nextMinor / unit).toFixed(2);
+      gridEdited = true;
+      updateGridHint();
     });
 
     planForm.addEventListener('submit', handlePlanSubmit);
@@ -1048,12 +1257,28 @@ html[data-theme="dark"] {
       } else {
         hint.textContent = '—';
       }
+
+      // 逐期金額：用戶沒手改過就跟著總額／期數／每期／幣別重算
+      if (document.getElementById('pCustomAmounts').checked) {
+        if (!gridEdited) buildPeriodGrid();
+        else updateGridHint();
+      }
     };
-    ['pTotal', 'pPeriods'].forEach((id) => {
+    ['pTotal', 'pPeriods', 'pPer'].forEach((id) => {
       document.getElementById(id).addEventListener('input', syncPreview);
+    });
+    document.getElementById('pCurrency').addEventListener('change', () => {
+      gridEdited = false;
+      syncPreview();
     });
 
     card.addEventListener('click', (e) => {
+      const edit = e.target.closest('[data-plan-edit]');
+      if (edit) {
+        editPlan(edit.dataset.planEdit);
+        return;
+      }
+
       const toggle = e.target.closest('[data-plan-toggle]');
       if (toggle) {
         const panel = card.querySelector(`[data-plan-schedule="${toggle.dataset.planToggle}"]`);

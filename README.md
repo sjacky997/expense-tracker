@@ -82,11 +82,26 @@
 3. 點「排程」展開每一期：`第 7/24 期 · 2027-01`、金額、狀態（已繳／未繳／逾期），
    每格有「標記已繳」或「撤銷」。
 
+### 逐期自訂金額（首期含手續費）
+
+勾選表單的「逐期自訂金額」後，會展開每期一個輸入格（期數多少就幾格，預設帶入均攤結果），
+適合首期加手續費、或某幾期金額不同的個案：
+
+- 下方即時顯示「逐期合計 …，與總金額相符 / 相差 …（多或少）」
+- **合計必須等於總金額**，差一元都會被擋下並提示差額，避免總額對不上
+- 沒手改過的話，改總金額／期數／每期金額／幣別會自動重算；手改過就只更新差額提示，不會蓋掉你的數字
+- 除不盡的零頭不用自己算：合計不符時會出現「差額補到尾期」按鈕，一按就把差額塞進最後一期
+- 存成 `period_amounts`（整數最小單位陣列，長度 = 期數）；取消勾選即回到均攤
+
+卡片右邊的「編輯」可以把整個計劃（金額、期數、首期、逐期金額）叫回表單修改；
+若計劃已有繳款紀錄又改了期數，會先確認「已繳的 N 期編號可能對不上」。
+
 計算規則：
 
 - 剩餘期數 = 總期數 − 已繳筆數；未還金額 = 總金額 − Σ 已繳（下限 0）
 - 清數月 = 首期月 + 期數 − 1
-- 每期金額均攤、**尾期補差額**，確保 Σ 每期 = 總金額（除不盡不會少幾毛）
+- 每期金額預設均攤、**尾期補差額**（除不盡不會少幾毛）；有 `period_amounts` 時優先用逐期金額，
+  但只在「長度合期數且加總等於總額」時才採用，否則自動退回均攤
 - 逾期 = 期別月份早於本月且未繳
 - 「標記已繳」不是另存計數器，而是產生一筆 `type='transfer'` 的交易並帶 `plan_id` + `period_no`；
   所以已繳狀態完全由交易紀錄推導，撤銷就是軟刪除那筆轉帳，兩邊永遠一致
@@ -95,7 +110,7 @@
 不動主 DB `expense_tracker_db` 的版本，避免五頁版本不同步造成 `VersionError`。
 設定頁的匯出／匯入／清空都已涵蓋 `installment_plans`。
 
-> 尚未做（刻意留給下一輪）：每期金額逐期覆寫（首期含手續費的個案）、Dashboard 上的逾期提示。
+> 尚未做（刻意留給下一輪）：Dashboard 上的逾期提示（目前只在交易頁）。
 
 ## Dashboard 年月選擇
 
@@ -177,7 +192,7 @@ expense-tracker/
 - 交易分類為兩級：`category` / `subcategory`（餐飲、居住、交通、購物、休閒娛樂、其他）。
 - 渠道與平台連動：`channel = offline` 時 `platform` 強制為 `offline`，表單不可選其他平台。
 - 轉帳：`type = 'transfer'`，用 `transfer_from` / `transfer_to` 記錄流向；若由分期產生，另帶 `plan_id` / `period_no`。
-- 分期計劃：獨立 DB `expense_tracker_plans`（v1，store `installment_plans`，keyPath `id`），欄位 `card_name`、`title`、`total_minor`、`periods`、`per_period_minor`、`first_period`、`payment_account`、`currency`。
+- 分期計劃：獨立 DB `expense_tracker_plans`（v1，store `installment_plans`，keyPath `id`），欄位 `card_name`、`title`、`total_minor`、`periods`、`per_period_minor`、`period_amounts`（可選，逐期金額）、`first_period`、`payment_account`、`currency`。
 
 完整欄位與索引見 [`docs/data-model.md`](docs/data-model.md)。
 

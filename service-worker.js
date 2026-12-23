@@ -19,7 +19,7 @@
 'use strict';
 
 /* ---------- 版本與快取名稱 ---------- */
-const VERSION = 'v5';  // v5：交易頁加入轉帳類型與信用卡分期摘要
+const VERSION = 'v6';  // v6：分期金額可逐期自訂（首期含手續費）＋可編輯既有計劃
 const APP_CACHE = `app-shell-${VERSION}`;
 const CDN_CACHE = `cdn-${VERSION}`;
 const OFFLINE_FALLBACK = './index.html';
