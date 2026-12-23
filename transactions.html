@@ -424,8 +424,9 @@ html[data-theme="dark"] {
           <datalist id="storeList"></datalist>
         </div>
         <div class="field span-2" id="fProductField">
-          <label>產品名</label>
-          <input type="text" id="fProduct" list="productList" placeholder="網購建議填寫，例如：藍牙耳機">
+          <label>產品 / 服務</label>
+          <input type="text" id="fProduct" list="productList" placeholder="例如：藍牙耳機 / 剪髮 / 驗車 / 維修">
+          <span class="spec">買服務就填服務名（剪髮、維修、課程…），同一名稱會用來匯總評價</span>
           <datalist id="productList"></datalist>
         </div>
         <datalist id="accountList"></datalist>
@@ -511,7 +512,7 @@ html[data-theme="dark"] {
     <label>幣種</label>
     <select id="filterCurrency"><option value="">全部</option></select>
     <label>關鍵字</label>
-    <input type="text" id="filterKeyword" placeholder="店名 / 產品 / 備註">
+    <input type="text" id="filterKeyword" placeholder="店名 / 產品或服務 / 備註">
     <button class="btn btn-sm" id="clearFiltersBtn">清除篩選</button>
   </div>
 
@@ -533,7 +534,7 @@ html[data-theme="dark"] {
             <th>分類</th>
             <th>渠道</th>
             <th>店名</th>
-            <th>產品</th>
+            <th>產品 / 服務</th>
             <th>評價</th>
             <th class="num">原幣金額</th>
             <th class="num">匯率</th>
@@ -1671,7 +1672,7 @@ html[data-theme="dark"] {
   }
 
   // ---------- 產品評價（1–5 星，null = 未評） ----------
-  // 只對「有產品名的支出」開放評分；收入／轉帳不評。
+  // 只對「有產品／服務名的支出」開放評分；收入／轉帳不評。
   function isRatable(t) {
     return t.type === 'expense' && !!t.product_name;
   }
@@ -1723,7 +1724,7 @@ html[data-theme="dark"] {
       req.onerror = () => reject(req.error);
     });
     if (!t) { db.close(); return; }
-    const input = prompt('這件產品的評價補充（可留空；例：用兩次就壞）', t.rating_note || '');
+    const input = prompt('這個產品／服務的評價補充（可留空；例：用兩次就壞 / 剪得不錯）', t.rating_note || '');
     if (input === null) { db.close(); return; }
     t.rating_note = input.trim();
     t.updated_at = nowISO();

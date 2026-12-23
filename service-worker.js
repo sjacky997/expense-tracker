@@ -19,7 +19,7 @@
 'use strict';
 
 /* ---------- 版本與快取名稱 ---------- */
-const VERSION = 'v8';  // v8：交易頁 5 星產品評價、物價／比較頁評分顯示、CSV 加 rating 欄
+const VERSION = 'v9';  // v9：欄位改名為產品／服務、評價卡文案同步
 const APP_CACHE = `app-shell-${VERSION}`;
 const CDN_CACHE = `cdn-${VERSION}`;
 const OFFLINE_FALLBACK = './index.html';
