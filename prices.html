@@ -137,8 +137,16 @@ tr:last-child td { border-bottom: 0; }
   background: var(--surface);
 }
 .rating-item .rname { font-weight: 600; font-size: 13px; margin-bottom: 4px; }
-.rating-item .rstars { font-size: 14px; color: #f0b429; letter-spacing: 1px; }
-.rating-item .stars-empty { color: var(--border); }
+.rating-item .rstars { display: flex; align-items: center; gap: 2px; }
+.rating-item .rlabel { font-size: 11px; color: var(--muted); margin-right: 2px; }
+.rstars-btn {
+  background: none; border: 0; padding: 0; cursor: pointer;
+  font-size: 16px; line-height: 1; color: var(--border);
+  transition: color .12s, transform .12s;
+}
+.rstars-btn:hover:not(:disabled) { transform: scale(1.15); }
+.rstars-btn.on { color: #f0b429; }
+.rstars-btn:disabled { cursor: default; opacity: .6; }
 .rating-item .rmeta { font-size: 12px; color: var(--muted); margin-top: 4px; }
 .rating-item .rnote {
   font-size: 12px; color: var(--muted); margin-top: 4px;
@@ -282,7 +290,7 @@ html[data-theme="dark"] {
   <!-- 產品 / 服務評價（來自交易頁的 1–5 星） -->
   <div class="card" id="ratingCard" style="display:none;">
     <h2>產品 / 服務評價</h2>
-    <p class="spec" style="margin:0 0 10px;">在交易頁給同一名稱的產品或服務評分後，這裡顯示平均星與次數；只計已評分的支出。</p>
+    <p class="spec" style="margin:0 0 10px;">直接點星即可評分，星星會寫在該名稱<b>最近一筆</b>支出交易上（與交易頁同一份資料）；下面顯示平均星與次數。</p>
     <div class="rating-list" id="ratingList"></div>
   </div>
 
@@ -758,7 +766,8 @@ html[data-theme="dark"] {
     await refresh();
   }
 
-  // ---------- 產品評價（讀交易上的 rating，同一產品名匯總） ----------
+  // ---------- 產品 / 服務評價（讀寫交易上的 rating） ----------
+  // 以「名稱」為鍵匯總；星星直接改寫該名稱【最近一筆】支出交易的 rating。
   function ratingKey(name) {
     return String(name || '').trim().toLowerCase();
   }
@@ -769,18 +778,30 @@ html[data-theme="dark"] {
       if (t.deleted_at) continue;
       if (t.type !== 'expense') continue;
       if (!t.product_name) continue;
-      const r = Number(t.rating);
-      if (!(r >= 1 && r <= 5)) continue;
 
       const k = ratingKey(t.product_name);
       let e = map.get(k);
       if (!e) {
-        e = { name: String(t.product_name).trim(), sum: 0, count: 0, latest: null };
+        e = {
+          name: String(t.product_name).trim(), sum: 0, count: 0,
+          latest: null, latestStamp: '', latestTx: null,
+        };
         map.set(k, e);
       }
+
+      const stamp = `${t.date || ''}|${t.created_at || ''}`;
+      if (!e.latestTx || stamp > e.latestStamp) {
+        e.latestStamp = stamp;
+        e.latestTx = {
+          id: t.id, date: t.date || '', store: t.store_name || '',
+          rating: Number(t.rating) || 0,
+        };
+      }
+
+      const r = Number(t.rating);
+      if (!(r >= 1 && r <= 5)) continue;
       e.sum += r;
       e.count += 1;
-      const stamp = `${t.date || ''}|${t.created_at || ''}`;
       if (!e.latest || stamp > e.latest.stamp) {
         e.latest = {
           stamp, rating: r, date: t.date || '',
@@ -789,13 +810,33 @@ html[data-theme="dark"] {
       }
     }
     return Array.from(map.values())
-      .map(e => ({ name: e.name, avg: e.sum / e.count, count: e.count, latest: e.latest }))
-      .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, 'zh-Hant'));
+      .map(e => ({
+        name: e.name,
+        avg: e.count ? e.sum / e.count : 0,
+        count: e.count,
+        latest: e.latest,
+        latestTx: e.latestTx,
+      }))
+      .sort((a, b) => {
+        if (b.count !== a.count) return b.count - a.count;
+        const da = a.latestTx ? a.latestTx.date : '';
+        const db2 = b.latestTx ? b.latestTx.date : '';
+        if (da !== db2) return db2.localeCompare(da);
+        return a.name.localeCompare(b.name, 'zh-Hant');
+      });
   }
 
-  function starString(avg) {
-    const full = Math.max(0, Math.min(5, Math.round(avg)));
-    return '★'.repeat(full) + `<span class="stars-empty">${'★'.repeat(5 - full)}</span>`;
+  function starButtons(tx) {
+    const cur = tx ? Number(tx.rating) || 0 : 0;
+    return [1, 2, 3, 4, 5].map(n => {
+      const on = n <= cur ? ' on' : '';
+      const title = tx
+        ? (Number(tx.rating) === n ? '再按一次取消' : `給 ${n} 星（寫在最近一筆交易）`)
+        : '沒有支出交易可評分';
+      return `<button type="button" class="rstars-btn${on}"`
+        + (tx ? ` data-rv="${escapeHtml(tx.id)}" data-star="${n}"` : ' disabled')
+        + ` title="${title}" aria-label="${n} 星">★</button>`;
+    }).join('');
   }
 
   function renderRatings() {
@@ -810,22 +851,48 @@ html[data-theme="dark"] {
     }
     card.style.display = '';
     list.innerHTML = items.map(e => {
-      const last = e.latest
-        ? `最近 ${e.latest.date}${e.latest.store ? ' · ' + e.latest.store : ''} · ${e.latest.rating} 星`
-        : '';
+      const tx = e.latestTx;
+      const rated = e.count > 0;
+      const avgText = rated
+        ? `平均 ${e.avg.toFixed(1)} 星 · ${e.count} 次評價`
+        : '未評分';
+      const last = tx
+        ? `最近一筆 ${tx.date}${tx.store ? ' · ' + tx.store : ''}`
+        : '尚無支出交易';
       const note = e.latest && e.latest.note
         ? `<div class="rnote" title="${escapeHtml(e.latest.note)}">「${escapeHtml(e.latest.note)}」</div>`
         : '';
       return `
         <div class="rating-item">
           <div class="rname">${escapeHtml(e.name)}</div>
-          <div class="rstars">${starString(e.avg)}</div>
-          <div class="rmeta">${escapeHtml(`${e.avg.toFixed(1)} 星 · ${e.count} 次評價`)}</div>
+          <div class="rstars"><span class="rlabel">最近一次</span>${starButtons(tx)}</div>
+          <div class="rmeta">${escapeHtml(avgText)}</div>
           <div class="rmeta">${escapeHtml(last)}</div>
           ${note}
         </div>
       `;
     }).join('');
+  }
+
+  // 直接把星寫回交易（星星代表「最近一次購買」的評價）
+  async function rateTransaction(id, star) {
+    const db = await openDB();
+    const t = await new Promise((resolve, reject) => {
+      const tr = db.transaction('transactions', 'readonly');
+      const req = tr.objectStore('transactions').get(id);
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+    if (!t) { db.close(); return; }
+    const next = Number(t.rating) === star ? null : star;
+    t.rating = next;
+    t.rated_at = next ? nowISO() : null;
+    if (!next) t.rating_note = '';
+    t.updated_at = nowISO();
+    await put(db, 'transactions', t);
+    db.close();
+    await refresh();
+    toast(next ? `已評 ${next} 星` : '已取消評價');
   }
 
   // ---------- 刷新 ----------
@@ -847,6 +914,16 @@ html[data-theme="dark"] {
   // ---------- 事件綁定 ----------
   function bindEvents() {
     document.getElementById('priceForm').addEventListener('submit', handleSubmit);
+
+    // 評分卡：點星直接寫回最近一筆交易
+    document.getElementById('ratingList').addEventListener('click', (e) => {
+      const btn = e.target.closest('button[data-rv]');
+      if (!btn) return;
+      rateTransaction(btn.dataset.rv, Number(btn.dataset.star)).catch((err) => {
+        console.error(err);
+        toast('評分儲存失敗');
+      });
+    });
 
     document.getElementById('toggleFormBtn').addEventListener('click', () => {
       const card = document.getElementById('formCard');

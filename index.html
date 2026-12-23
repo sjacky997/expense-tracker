@@ -146,6 +146,32 @@ select, input[type="month"], input[type="number"], input[type="text"], input[typ
 .plan-row .p-link:hover { text-decoration: underline; }
 @media (max-width: 720px) { .plan-row { grid-template-columns: 1fr 1fr; } }
 
+/* 低分支出（1–2 星） */
+.low-card { border-left: 3px solid var(--expense); }
+.low-list { display: flex; flex-direction: column; gap: 8px; }
+.low-row {
+  display: grid; grid-template-columns: minmax(120px, 1.5fr) auto minmax(96px, auto) minmax(0, 1.4fr);
+  gap: 10px; align-items: center; padding: 9px 10px;
+  border: 1px solid var(--border); border-radius: 10px; font-size: 12px;
+}
+.low-row .l-name { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.low-row .l-name b { font-size: 13px; }
+.low-row .l-name small {
+  color: var(--muted); font-size: 11px;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.low-row .l-stars { letter-spacing: 1px; color: #f0b429; white-space: nowrap; }
+.low-row .l-stars .off { color: var(--border); }
+.low-row .l-amt {
+  color: var(--expense); font-weight: 600;
+  font-variant-numeric: tabular-nums; text-align: right;
+}
+.low-row .l-note {
+  color: var(--muted); font-size: 11px;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+@media (max-width: 720px) { .low-row { grid-template-columns: 1fr auto; } }
+
 /* Chart */
 .chart-card {
   background: var(--surface); border: 1px solid var(--border);
@@ -351,6 +377,15 @@ html[data-theme="dark"] {
       <span class="plan-chip danger" id="planOverdue" hidden>逾期 —</span>
     </div>
     <div class="plan-list" id="planList"></div>
+  </div>
+
+  <div class="plan-card low-card" id="lowRatedCard" style="display:none;">
+    <div class="plan-head">
+      <h2>低分支出</h2>
+      <span class="plan-chip danger" id="lowRatedChip">—</span>
+      <span class="plan-chip" id="lowRatedHint">1–2 星的支出，再買前先想一下</span>
+    </div>
+    <div class="low-list" id="lowRatedList"></div>
   </div>
 
   <div class="chart-card">
@@ -603,6 +638,58 @@ html[data-theme="dark"] {
     document.getElementById('chartCurrencyBadge').textContent = cur;
 
     drawChart(labels, buckets, cur);
+    renderLowRated(isMonth);
+  }
+
+  // ---------- 低分支出（1–2 星） ----------
+  // 跟著目前選擇的月份／年份走；金額一律按 HKD 折算，
+  // 因為低分是「值不值」的判斷，跨幣別要能比。
+  function renderLowRated(isMonth) {
+    const card = document.getElementById('lowRatedCard');
+    const list = document.getElementById('lowRatedList');
+    const chip = document.getElementById('lowRatedChip');
+    if (!card || !list || !chip) return;
+
+    const key = isMonth ? state.month : state.year;
+    const rows = state.transactions
+      .filter(t => {
+        if (t.deleted_at || t.type !== 'expense') return false;
+        const r = Number(t.rating);
+        if (!(r === 1 || r === 2)) return false;
+        return isMonth ? t.month_key === key : t.year_key === key;
+      })
+      .sort((a, b) => (b.base_amount_minor || 0) - (a.base_amount_minor || 0));
+
+    if (!rows.length) {
+      card.style.display = 'none';
+      list.innerHTML = '';
+      return;
+    }
+
+    const totalMinor = rows.reduce((s, t) => s + (Number(t.base_amount_minor) || 0), 0);
+    const label = isMonth ? `${key.replace('-', '年')}月` : `${key} 年`;
+
+    card.style.display = '';
+    chip.innerHTML = `${escapeHtml(label)} <strong>${rows.length} 筆</strong> · ` +
+      `<strong>${escapeHtml(fmtMoney(totalMinor, 'HKD'))}</strong>`;
+
+    list.innerHTML = rows.map(t => {
+      const r = Number(t.rating) || 0;
+      const stars = `<span>${'★'.repeat(r)}</span><span class="off">${'★'.repeat(5 - r)}</span>`;
+      const sub = [t.store_name, t.date].filter(Boolean).map(String);
+      const note = t.rating_note
+        ? `「${escapeHtml(t.rating_note)}」`
+        : (t.note ? escapeHtml(t.note) : '—');
+      return `<div class="low-row">
+        <div class="l-name">
+          <b>${escapeHtml(t.product_name || '未命名')}</b>
+          <small>${escapeHtml(sub.join(' · ')) || '—'}</small>
+        </div>
+        <div class="l-stars">${stars}</div>
+        <div class="l-amt">${escapeHtml(fmtMoney(Number(t.base_amount_minor) || 0, 'HKD'))}</div>
+        <div class="l-note">${note}</div>
+      </div>`;
+    }).join('');
   }
 
   function drawChart(labels, buckets, currency) {

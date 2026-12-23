@@ -19,7 +19,7 @@
 'use strict';
 
 /* ---------- 版本與快取名稱 ---------- */
-const VERSION = 'v10';  // v10：表單「連結（網購／預約）」改名，運費提示服務可留空
+const VERSION = 'v11';  // v11：Dashboard 低分支出提示、物價頁可直接評分
 const APP_CACHE = `app-shell-${VERSION}`;
 const CDN_CACHE = `cdn-${VERSION}`;
 const OFFLINE_FALLBACK = './index.html';
