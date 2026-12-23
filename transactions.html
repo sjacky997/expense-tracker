@@ -156,6 +156,21 @@ tr:last-child td { border-bottom: 0; }
 .badge-category { background: var(--hover); color: var(--text); }
 .amt-income { color: var(--income); font-weight: 600; }
 .amt-expense { color: var(--expense); font-weight: 600; }
+
+/* 產品評價：交易列 5 星 */
+.stars { display: inline-flex; align-items: center; gap: 1px; }
+.star {
+  background: none; border: 0; padding: 0 1px; cursor: pointer; line-height: 1;
+  font-size: 15px; color: var(--border); transition: color .12s, transform .12s;
+}
+.star:hover { transform: scale(1.18); }
+.star.on { color: #f0b429; }
+.star-note {
+  background: none; border: 0; cursor: pointer; padding: 0 2px 0 4px;
+  font-size: 12px; color: var(--muted); line-height: 1;
+}
+.star-note:hover { color: var(--primary); }
+.star-tip { font-size: 11px; color: var(--muted); }
 .row-summary {
   display: flex; gap: 16px; align-items: center; flex-wrap: wrap;
   padding: 10px 12px; background: var(--surface-2); border-radius: 8px;
@@ -519,6 +534,7 @@ html[data-theme="dark"] {
             <th>渠道</th>
             <th>店名</th>
             <th>產品</th>
+            <th>評價</th>
             <th class="num">原幣金額</th>
             <th class="num">匯率</th>
             <th class="num">HKD 折算</th>
@@ -1654,6 +1670,72 @@ html[data-theme="dark"] {
     state.filters.category = sel.value;
   }
 
+  // ---------- 產品評價（1–5 星，null = 未評） ----------
+  // 只對「有產品名的支出」開放評分；收入／轉帳不評。
+  function isRatable(t) {
+    return t.type === 'expense' && !!t.product_name;
+  }
+
+  function starsCell(t) {
+    if (!isRatable(t)) return '<span class="spec">—</span>';
+    const r = Number(t.rating) || 0;
+    const stars = [1, 2, 3, 4, 5].map(n => {
+      const on = n <= r ? ' on' : '';
+      return `<button type="button" class="star${on}" data-rate="${escapeHtml(t.id)}" data-star="${n}"` +
+        ` title="${r === n ? '再按一次取消' : `給 ${n} 星`}" aria-label="${n} 星">★</button>`;
+    }).join('');
+    const note = r
+      ? `<button type="button" class="star-note" data-note="${escapeHtml(t.id)}" title="寫評語">✎</button>`
+      : '';
+    const tip = r ? '' : '<span class="star-tip">未評</span>';
+    return `<span class="stars">${stars}${note}${tip}</span>`;
+  }
+
+  async function handleRate(id, star) {
+    const db = await openDB();
+    const t = await new Promise((resolve, reject) => {
+      const tr = db.transaction(STORE, 'readonly');
+      const req = tr.objectStore(STORE).get(id);
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+    if (!t) { db.close(); return; }
+    const next = Number(t.rating) === star ? null : star;
+    t.rating = next;
+    t.rated_at = next ? nowISO() : null;
+    if (!next) t.rating_note = '';
+    t.updated_at = nowISO();
+    await put(db, STORE, t);
+    db.close();
+
+    const i = state.transactions.findIndex(x => x.id === id);
+    if (i >= 0) state.transactions[i] = t;
+    renderTable();
+    toast(next ? `已評 ${next} 星` : '已取消評價');
+  }
+
+  async function handleRateNote(id) {
+    const db = await openDB();
+    const t = await new Promise((resolve, reject) => {
+      const tr = db.transaction(STORE, 'readonly');
+      const req = tr.objectStore(STORE).get(id);
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+    if (!t) { db.close(); return; }
+    const input = prompt('這件產品的評價補充（可留空；例：用兩次就壞）', t.rating_note || '');
+    if (input === null) { db.close(); return; }
+    t.rating_note = input.trim();
+    t.updated_at = nowISO();
+    await put(db, STORE, t);
+    db.close();
+
+    const i = state.transactions.findIndex(x => x.id === id);
+    if (i >= 0) state.transactions[i] = t;
+    renderTable();
+    toast('已更新評語');
+  }
+
   function renderTable() {
     const rows = applyFilters().sort((a, b) =>
       (b.date || '').localeCompare(a.date || '') ||
@@ -1725,6 +1807,7 @@ html[data-theme="dark"] {
       const storeCell = t.store_name ? escapeHtml(t.store_name) : '<span class="spec">—</span>';
       const productCell = t.product_name ? escapeHtml(t.product_name) : '<span class="spec">—</span>';
       const noteCell = t.note ? escapeHtml(t.note) : '<span class="spec">—</span>';
+      const ratingCell = starsCell(t);
 
       return `
         <tr>
@@ -1734,6 +1817,7 @@ html[data-theme="dark"] {
           <td>${escapeHtml(channelText)}</td>
           <td>${storeCell}</td>
           <td>${productCell}</td>
+          <td>${ratingCell}</td>
           <td class="num ${amtClass}">${sign}${escapeHtml(orig)}</td>
           <td class="num">${escapeHtml(rateStr)}</td>
           <td class="num ${amtClass}">${sign}${escapeHtml(base)}</td>
@@ -1923,6 +2007,10 @@ html[data-theme="dark"] {
     });
 
     document.getElementById('txTbody').addEventListener('click', (e) => {
+      const star = e.target.closest('button[data-rate]');
+      if (star) { handleRate(star.dataset.rate, Number(star.dataset.star)); return; }
+      const note = e.target.closest('button[data-note]');
+      if (note) { handleRateNote(note.dataset.note); return; }
       const btn = e.target.closest('button[data-del]');
       if (btn) handleDelete(btn.dataset.del);
     });

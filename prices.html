@@ -130,6 +130,21 @@ tr:last-child td { border-bottom: 0; }
 .empty h3 { margin: 0 0 8px; color: var(--text); font-size: 16px; }
 .empty p { margin: 0 0 16px; font-size: 13px; }
 
+/* 產品評價 */
+.rating-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 10px; }
+.rating-item {
+  border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px;
+  background: var(--surface);
+}
+.rating-item .rname { font-weight: 600; font-size: 13px; margin-bottom: 4px; }
+.rating-item .rstars { font-size: 14px; color: #f0b429; letter-spacing: 1px; }
+.rating-item .stars-empty { color: var(--border); }
+.rating-item .rmeta { font-size: 12px; color: var(--muted); margin-top: 4px; }
+.rating-item .rnote {
+  font-size: 12px; color: var(--muted); margin-top: 4px;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+
 /* Toast */
 .toast {
   position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%);
@@ -264,6 +279,13 @@ html[data-theme="dark"] {
     </form>
   </div>
 
+  <!-- 產品評價（來自交易頁的 1–5 星） -->
+  <div class="card" id="ratingCard" style="display:none;">
+    <h2>產品評價</h2>
+    <p class="spec" style="margin:0 0 10px;">在交易頁給同一產品評分後，這裡顯示平均星與次數；只計已評分的支出。</p>
+    <div class="rating-list" id="ratingList"></div>
+  </div>
+
   <!-- 篩選 -->
   <div class="filters">
     <label>商品</label>
@@ -367,6 +389,8 @@ html[data-theme="dark"] {
     observations: [],
     products: [],
     stores: [],
+    transactions: [],
+    ratings: [],
     filters: { productName: '', storeName: '', countryCode: '' },
   };
 
@@ -734,15 +758,89 @@ html[data-theme="dark"] {
     await refresh();
   }
 
+  // ---------- 產品評價（讀交易上的 rating，同一產品名匯總） ----------
+  function ratingKey(name) {
+    return String(name || '').trim().toLowerCase();
+  }
+
+  function buildRatings(transactions) {
+    const map = new Map();
+    for (const t of transactions) {
+      if (t.deleted_at) continue;
+      if (t.type !== 'expense') continue;
+      if (!t.product_name) continue;
+      const r = Number(t.rating);
+      if (!(r >= 1 && r <= 5)) continue;
+
+      const k = ratingKey(t.product_name);
+      let e = map.get(k);
+      if (!e) {
+        e = { name: String(t.product_name).trim(), sum: 0, count: 0, latest: null };
+        map.set(k, e);
+      }
+      e.sum += r;
+      e.count += 1;
+      const stamp = `${t.date || ''}|${t.created_at || ''}`;
+      if (!e.latest || stamp > e.latest.stamp) {
+        e.latest = {
+          stamp, rating: r, date: t.date || '',
+          store: t.store_name || '', note: t.rating_note || '',
+        };
+      }
+    }
+    return Array.from(map.values())
+      .map(e => ({ name: e.name, avg: e.sum / e.count, count: e.count, latest: e.latest }))
+      .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, 'zh-Hant'));
+  }
+
+  function starString(avg) {
+    const full = Math.max(0, Math.min(5, Math.round(avg)));
+    return '★'.repeat(full) + `<span class="stars-empty">${'★'.repeat(5 - full)}</span>`;
+  }
+
+  function renderRatings() {
+    const card = document.getElementById('ratingCard');
+    const list = document.getElementById('ratingList');
+    const items = state.ratings || [];
+    if (!card || !list) return;
+    if (items.length === 0) {
+      card.style.display = 'none';
+      list.innerHTML = '';
+      return;
+    }
+    card.style.display = '';
+    list.innerHTML = items.map(e => {
+      const last = e.latest
+        ? `最近 ${e.latest.date}${e.latest.store ? ' · ' + e.latest.store : ''} · ${e.latest.rating} 星`
+        : '';
+      const note = e.latest && e.latest.note
+        ? `<div class="rnote" title="${escapeHtml(e.latest.note)}">「${escapeHtml(e.latest.note)}」</div>`
+        : '';
+      return `
+        <div class="rating-item">
+          <div class="rname">${escapeHtml(e.name)}</div>
+          <div class="rstars">${starString(e.avg)}</div>
+          <div class="rmeta">${escapeHtml(`${e.avg.toFixed(1)} 星 · ${e.count} 次評價`)}</div>
+          <div class="rmeta">${escapeHtml(last)}</div>
+          ${note}
+        </div>
+      `;
+    }).join('');
+  }
+
   // ---------- 刷新 ----------
   async function refresh() {
     const db = await openDB();
     state.observations = await getAll(db, 'price_observations');
     state.products = await getAll(db, 'products');
     state.stores = await getAll(db, 'stores');
+    state.transactions = await getAll(db, 'transactions');
     db.close();
 
+    state.ratings = buildRatings(state.transactions);
+
     renderFilters();
+    renderRatings();
     renderTable();
   }
 

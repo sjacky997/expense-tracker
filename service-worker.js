@@ -19,7 +19,7 @@
 'use strict';
 
 /* ---------- 版本與快取名稱 ---------- */
-const VERSION = 'v7';  // v7：頁面註冊 SW、更新提示、Dashboard 分期逾期提示
+const VERSION = 'v8';  // v8：交易頁 5 星產品評價、物價／比較頁評分顯示、CSV 加 rating 欄
 const APP_CACHE = `app-shell-${VERSION}`;
 const CDN_CACHE = `cdn-${VERSION}`;
 const OFFLINE_FALLBACK = './index.html';

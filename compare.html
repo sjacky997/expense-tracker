@@ -67,6 +67,13 @@ a { color: inherit; text-decoration: none; }
 .controls-row {
   display: flex; gap: 20px; flex-wrap: wrap; align-items: flex-end;
 }
+.rating-line {
+  margin-top: 12px; padding-top: 10px; border-top: 1px dashed var(--border);
+  font-size: 13px; color: var(--text);
+}
+.rating-line .rt-stars-on { color: #f0b429; letter-spacing: 1px; }
+.rating-line .rt-stars-off { color: var(--border); letter-spacing: 1px; }
+.rating-line .rt-note { color: var(--muted); font-size: 12px; }
 .field { display: flex; flex-direction: column; gap: 4px; }
 .field label { font-size: 12px; color: var(--muted); font-weight: 500; }
 select {
@@ -234,6 +241,7 @@ html[data-theme="dark"] {
         </div>
       </div>
     </div>
+    <div class="rating-line" id="productRating" style="display:none;"></div>
   </div>
 
   <!-- 摘要 -->
@@ -327,6 +335,8 @@ html[data-theme="dark"] {
   const state = {
     observations: [],
     products: [],
+    transactions: [],
+    ratings: new Map(),
     selectedProductKey: '',
     dimension: 'store',
     chart: null,
@@ -335,6 +345,53 @@ html[data-theme="dark"] {
   // ---------- 工具 ----------
   function productKeyOf(o) {
     return [o.product_name || '', o.product_spec || '', o.product_unit || ''].join('|');
+  }
+
+  // ---------- 產品評價（讀交易上的 rating，按產品名匯總） ----------
+  function ratingKey(name) {
+    return String(name || '').trim().toLowerCase();
+  }
+
+  function buildRatingMap(transactions) {
+    const map = new Map();
+    for (const t of transactions) {
+      if (t.deleted_at || t.type !== 'expense' || !t.product_name) continue;
+      const r = Number(t.rating);
+      if (!(r >= 1 && r <= 5)) continue;
+
+      const k = ratingKey(t.product_name);
+      let e = map.get(k);
+      if (!e) { e = { sum: 0, count: 0, latest: null }; map.set(k, e); }
+      e.sum += r;
+      e.count += 1;
+      const stamp = `${t.date || ''}|${t.created_at || ''}`;
+      if (!e.latest || stamp > e.latest.stamp) {
+        e.latest = { stamp, rating: r, date: t.date || '', note: t.rating_note || '' };
+      }
+    }
+    return map;
+  }
+
+  function renderRatingLine(key) {
+    const el = document.getElementById('productRating');
+    if (!el) return;
+    const name = key ? key.split('|')[0] : '';
+    const e = name ? state.ratings.get(ratingKey(name)) : null;
+    if (!e) {
+      el.style.display = 'none';
+      el.innerHTML = '';
+      return;
+    }
+    const avg = e.sum / e.count;
+    const full = Math.max(0, Math.min(5, Math.round(avg)));
+    const stars = `<span class="rt-stars-on">${'★'.repeat(full)}</span>` +
+      `<span class="rt-stars-off">${'★'.repeat(5 - full)}</span>`;
+    const note = e.latest && e.latest.note
+      ? ` · 最近評語「${escapeHtml(e.latest.note)}」`
+      : '';
+    el.innerHTML = `${stars} <strong>${avg.toFixed(1)}</strong> 星` +
+      ` <span class="rt-note">· ${e.count} 次評價${note}</span>`;
+    el.style.display = '';
   }
   function countryName(code) {
     return COUNTRIES[code] || code || '—';
@@ -558,9 +615,12 @@ html[data-theme="dark"] {
   function render() {
     const key = state.selectedProductKey;
     if (!key) {
+      renderRatingLine('');
       showEmpty('請先新增物價紀錄。');
       return;
     }
+
+    renderRatingLine(key);
 
     let results;
     if (state.dimension === 'store') {
@@ -745,8 +805,10 @@ html[data-theme="dark"] {
     try {
       const db = await openDB();
       state.observations = await getAll(db, STORE);
+      state.transactions = await getAll(db, 'transactions');
       db.close();
 
+      state.ratings = buildRatingMap(state.transactions);
       state.products = buildProductList(state.observations);
 
       if (state.products.length === 0) {
