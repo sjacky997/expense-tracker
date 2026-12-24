@@ -333,6 +333,11 @@ html[data-theme="dark"] {
       <button class="btn btn-danger" id="clearAllBtn" style="margin-left:auto;">清空所有資料</button>
     </div>
     <p class="sub" id="lastExportInfo" style="margin:12px 0 0;"></p>
+
+    <div class="form-actions plain" style="margin-top:10px; justify-content:flex-start;">
+      <button class="btn btn-sm" id="markTempBtn">把已刪除的紀錄標為「預設模板」</button>
+      <span class="sub" id="markTempHint" style="margin:0;">示例資料刪掉後仍會留在備份裡，標記後一看就知道不是真實紀錄。</span>
+    </div>
   </div>
 
   <!-- 3.5 網購訂單 JSON（通用映射） -->
@@ -886,6 +891,47 @@ html[data-theme="dark"] {
     if (keepSrc && Array.from(srcSel.options).some(o => o.value === keepSrc)) srcSel.value = keepSrc;
     if (keepMon && Array.from(monSel.options).some(o => o.value === keepMon)) monSel.value = keepMon;
     renderExportFilterHint();
+  }
+
+  // 把已刪除的紀錄標成「預設模板」，避免備份裡看起來像真實紀錄
+  const TEMP_TAG = '預設模板';
+  function withTempTag(note) {
+    const n = String(note || '').trim();
+    if (n.includes(TEMP_TAG)) return n;
+    return n ? `${n} · ${TEMP_TAG}` : TEMP_TAG;
+  }
+
+  async function markDeletedAsTemplate() {
+    try {
+      const db = await openDB();
+      const [txs, obs] = await Promise.all([
+        getAll(db, 'transactions'),
+        getAll(db, 'price_observations'),
+      ]);
+      const txsToTag = txs.filter(t => t.deleted_at && !String(t.note || '').includes(TEMP_TAG));
+      const obsToTag = obs.filter(o => o.deleted_at && !String(o.note || '').includes(TEMP_TAG));
+
+      if (!txsToTag.length && !obsToTag.length) {
+        db.close();
+        toast('沒有需要標記的已刪除紀錄');
+        return;
+      }
+      const ask = `將 ${txsToTag.length} 筆已刪除的交易、${obsToTag.length} 筆已刪除的物價`
+        + `標為「${TEMP_TAG}」？\n（只改已刪除的紀錄，備註原文會保留並附加標記）`;
+      if (!confirm(ask)) { db.close(); return; }
+
+      const now = nowISO();
+      txsToTag.forEach((t) => { t.note = withTempTag(t.note); t.updated_at = now; });
+      obsToTag.forEach((o) => { o.note = withTempTag(o.note); o.updated_at = now; });
+      await putMany(db, 'transactions', txsToTag);
+      await putMany(db, 'price_observations', obsToTag);
+      db.close();
+      toast(`已標記 ${txsToTag.length} 筆交易、${obsToTag.length} 筆物價為「${TEMP_TAG}」`);
+      renderInfo();
+    } catch (err) {
+      console.error(err);
+      toast('標記失敗：' + err.message, true);
+    }
   }
 
   async function buildExportPayload(db, filters) {
@@ -1834,6 +1880,7 @@ html[data-theme="dark"] {
     ['expFilterSource', 'expFilterMonth', 'expIncludeDeleted'].forEach((id) => {
       document.getElementById(id).addEventListener('change', renderExportFilterHint);
     });
+    document.getElementById('markTempBtn').addEventListener('click', markDeletedAsTemplate);
     document.getElementById('clearAllBtn').addEventListener('click', clearAll);
     document.getElementById('refreshInfoBtn').addEventListener('click', renderInfo);
 

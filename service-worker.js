@@ -19,7 +19,7 @@
 'use strict';
 
 /* ---------- 版本與快取名稱 ---------- */
-const VERSION = 'v18';  // v18：匯出 CSV 加 status 欄、匯出提示統一口徑（有效／已刪除）
+const VERSION = 'v19';  // v19：已刪除的示例資料標為「預設模板」
 const APP_CACHE = `app-shell-${VERSION}`;
 const CDN_CACHE = `cdn-${VERSION}`;
 const OFFLINE_FALLBACK = './index.html';

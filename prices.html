@@ -806,6 +806,14 @@ html[data-theme="dark"] {
   }
 
   // ---------- 刪除（軟刪除） ----------
+  // 示例物價刪掉後仍會留在備份裡，刪除時標成「預設模板」
+  const TEMP_TAG = '預設模板';
+  function withTempTag(note) {
+    const n = String(note || '').trim();
+    if (n.includes(TEMP_TAG)) return n;
+    return n ? `${n} · ${TEMP_TAG}` : TEMP_TAG;
+  }
+
   async function handleDelete(id) {
     if (!confirm('確定刪除這筆物價紀錄？')) return;
     const db = await openDB();
@@ -818,6 +826,7 @@ html[data-theme="dark"] {
     if (!obs) { db.close(); return; }
     obs.deleted_at = nowISO();
     obs.updated_at = nowISO();
+    if (obs.is_sample) obs.note = withTempTag(obs.note);
     await put(db, 'price_observations', obs);
     db.close();
     toast('已刪除');
@@ -865,7 +874,7 @@ html[data-theme="dark"] {
         original_currency: currency, original_amount_minor: originalMinor,
         exchange_rate: RATE_TO_HKD[currency] || 1, exchange_rate_source: 'auto', exchange_rate_date: date,
         base_currency: 'HKD', base_amount_minor: baseMinor,
-        note: '', created_at: nowISO(), updated_at: nowISO(), deleted_at: null,
+        note: '', is_sample: true, created_at: nowISO(), updated_at: nowISO(), deleted_at: null,
       };
       await put(db, 'price_observations', obs);
       inserted++;

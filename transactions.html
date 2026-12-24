@@ -1933,6 +1933,14 @@ html[data-theme="dark"] {
     }).join('');
   }
 
+  // 示例資料刪掉後仍會留在備份裡，刪除時順手標成「預設模板」，一看就知道不是真實紀錄
+  const TEMP_TAG = '預設模板';
+  function withTempTag(note) {
+    const n = String(note || '').trim();
+    if (n.includes(TEMP_TAG)) return n;
+    return n ? `${n} · ${TEMP_TAG}` : TEMP_TAG;
+  }
+
   async function handleDelete(id) {
     if (!confirm('確定刪除這筆交易？')) return;
     const db = await openDB();
@@ -1945,6 +1953,7 @@ html[data-theme="dark"] {
     if (!tx) { db.close(); return; }
     tx.deleted_at = nowISO();
     tx.updated_at = nowISO();
+    if (tx.is_sample) tx.note = withTempTag(tx.note);
     await put(db, STORE, tx);
     db.close();
     toast('已刪除');
@@ -2026,6 +2035,7 @@ html[data-theme="dark"] {
         quantity: 1,
         product_url: '',
         note: s.note,
+        is_sample: true,
         created_at: nowISO(),
         updated_at: nowISO(),
         deleted_at: null,
