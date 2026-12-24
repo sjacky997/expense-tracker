@@ -19,7 +19,7 @@
 'use strict';
 
 /* ---------- 版本與快取名稱 ---------- */
-const VERSION = 'v16';  // v16：交易頁匯率可切「自動 / 手動」逐筆覆寫
+const VERSION = 'v17';  // v17：物價頁也可手動匯率，交易列表可依匯率來源篩選
 const APP_CACHE = `app-shell-${VERSION}`;
 const CDN_CACHE = `cdn-${VERSION}`;
 const OFFLINE_FALLBACK = './index.html';

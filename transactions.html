@@ -528,6 +528,12 @@ html[data-theme="dark"] {
     </select>
     <label>幣種</label>
     <select id="filterCurrency"><option value="">全部</option></select>
+    <label>匯率</label>
+    <select id="filterRateSource">
+      <option value="">全部</option>
+      <option value="manual">手動輸入</option>
+      <option value="auto">自動參考</option>
+    </select>
     <label>關鍵字</label>
     <input type="text" id="filterKeyword" placeholder="店名 / 產品或服務 / 備註">
     <button class="btn btn-sm" id="clearFiltersBtn">清除篩選</button>
@@ -633,7 +639,7 @@ html[data-theme="dark"] {
     transactions: [],
     plans: [],
     filters: {
-      month: '', type: '', category: '', channel: '', currency: '', keyword: '',
+      month: '', type: '', category: '', channel: '', currency: '', keyword: '', rateSource: '',
     },
   };
 
@@ -1703,16 +1709,20 @@ html[data-theme="dark"] {
     document.getElementById('filterCurrency').addEventListener('change', (e) => {
       state.filters.currency = e.target.value; renderTable();
     });
+    document.getElementById('filterRateSource').addEventListener('change', (e) => {
+      state.filters.rateSource = e.target.value; renderTable();
+    });
     document.getElementById('filterKeyword').addEventListener('input', (e) => {
       state.filters.keyword = e.target.value.trim().toLowerCase(); renderTable();
     });
     document.getElementById('clearFiltersBtn').addEventListener('click', () => {
-      state.filters = { month: '', type: '', category: '', channel: '', currency: '', keyword: '' };
+      state.filters = { month: '', type: '', category: '', channel: '', currency: '', keyword: '', rateSource: '' };
       document.getElementById('filterMonth').value = '';
       document.getElementById('filterType').value = '';
       document.getElementById('filterCategory').value = '';
       document.getElementById('filterChannel').value = '';
       document.getElementById('filterCurrency').value = '';
+      document.getElementById('filterRateSource').value = '';
       document.getElementById('filterKeyword').value = '';
       renderFilterCategories();
       renderTable();
@@ -1729,6 +1739,9 @@ html[data-theme="dark"] {
       if (f.category && cat !== f.category) return false;
       if (f.channel && t.channel !== f.channel) return false;
       if (f.currency && t.original_currency !== f.currency) return false;
+      // 匯率來源：手動＝有標記 manual；自動＝其餘（含匯入與舊資料，未標記視為參考匯率）
+      if (f.rateSource === 'manual' && t.exchange_rate_source !== 'manual') return false;
+      if (f.rateSource === 'auto' && t.exchange_rate_source === 'manual') return false;
       if (f.keyword) {
         const hay = `${t.store_name || ''} ${t.product_name || ''} ${t.note || ''} ${t.platform || ''} ${cat} ${t.subcategory || ''}`.toLowerCase();
         if (!hay.includes(f.keyword)) return false;
