@@ -990,15 +990,19 @@ html[data-theme="dark"] {
       // status 放第一欄：Excel 一打開就分得出「有效 / 已刪除」，不用拉到最右邊看 deleted_at
       const headers = [
         'status', 'date', 'type', 'category', 'subcategory', 'channel', 'platform',
-        'store_name', 'product_name', 'original_currency', 'original_amount_minor',
-        'exchange_rate', 'exchange_rate_source', 'base_currency', 'base_amount_minor', 'note',
+        'store_name', 'product_name', 'original_currency', 'original_amount',
+        'exchange_rate', 'exchange_rate_source', 'base_currency', 'base_amount', 'note',
         'plan_title', 'plan_id', 'period_no',
         'rating', 'rating_note', 'rated_at', 'source', 'external_id',
         'import_batch_id', 'deleted_at',
       ];
+      // 金額欄輸出「主單位小數」（例：10000 → 100.00），避免被誤讀成萬位／千位；
+      // 資料庫與 JSON 備份仍存最小單位整數（minor），精確度不受影響
       const cellOf = (r, h) => {
         if (h === 'status') return r.deleted_at ? '已刪除' : '有效';
         if (h === 'plan_title') return planTitleOf(r);
+        if (h === 'original_amount') return majorStr(r.original_amount_minor, r.original_currency);
+        if (h === 'base_amount') return majorStr(r.base_amount_minor, r.base_currency || 'HKD');
         return r[h];
       };
       const lines = [headers.join(',')];

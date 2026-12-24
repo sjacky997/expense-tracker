@@ -373,8 +373,8 @@ expense-tracker/
 
 ```
 status, date, type, category, subcategory, channel, platform, store_name, product_name,
-original_currency, original_amount_minor, exchange_rate, exchange_rate_source,
-base_currency, base_amount_minor, note,
+original_currency, original_amount, exchange_rate, exchange_rate_source,
+base_currency, base_amount, note,
 plan_title, plan_id, period_no,
 rating, rating_note, rated_at, source, external_id, import_batch_id, deleted_at
 ```
@@ -382,7 +382,9 @@ rating, rating_note, rated_at, source, external_id, import_batch_id, deleted_at
 `status` 只有兩個值：`有效` / `已刪除`（後者代表 `deleted_at` 有值）。放第一欄是為了在 Excel
 直接篩 `有效` 就等於畫面上看到的清單；`deleted_at` 仍保留在最後一欄，欄位契約不變。
 
-金額欄是整數最小單位（分／日元圓），Excel 要顯示成元請自行除 100（JPY／KRW 不用除）。
+金額欄（`original_amount` / `base_amount`）是**主單位小數**，直接就是元（例：`100.00`、`21492 → 214.92`），
+Excel 打開即讀、也可直接加總。資料庫與 JSON 備份內部仍存最小單位整數（`*_minor`），精確度不受影響；
+CSV 不輸出 `*_minor`，避免 `10000` 被誤看成「一萬」。JPY／KRW 沒有小數，欄位就是整數金額。
 
 規格細節見 [`docs/export-format.md`](docs/export-format.md)。
 

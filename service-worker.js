@@ -19,7 +19,7 @@
 'use strict';
 
 /* ---------- 版本與快取名稱 ---------- */
-const VERSION = 'v20';  // v20：已刪除的示例資料自動標為「預設模板」（免手動按鈕）
+const VERSION = 'v21';  // v21：交易 CSV 金額改為主單位小數（不再輸出 *_minor）
 const APP_CACHE = `app-shell-${VERSION}`;
 const CDN_CACHE = `cdn-${VERSION}`;
 const OFFLINE_FALLBACK = './index.html';
