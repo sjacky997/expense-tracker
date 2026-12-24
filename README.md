@@ -178,7 +178,7 @@ Dashboard 在分期卡下方多一張「低分支出」卡（沒有 1–2 星的
 ## Service Worker（離線與更新提示）
 
 - 註冊寫在 `assets/js/theme.js` 尾段，五個頁面都會載入，因此都會註冊；`file://` 開檔不註冊
-- 快取版本 `service-worker.js` 的 `VERSION`（現為 `v13`），`activate` 時清掉非當前版本
+- 快取版本 `service-worker.js` 的 `VERSION`（現為 `v14`），`activate` 時清掉非當前版本
 - **更新流程**：新版安裝完成但未接管時，畫面底部跳「記帳本有新版本，重新載入即會更新」，
   按「重新載入」才 `postMessage('SKIP_WAITING')` + reload；按「稍後」就先留在舊版。
   SW 的 `install` 不再自動 `skipWaiting()`，所以不會靜默換版、也不會新舊檔混用
@@ -313,6 +313,26 @@ expense-tracker/
 `installment_plans` 來自獨立 DB `expense_tracker_plans`，匯出時一併帶上（舊備份沒有這個鍵也能匯入）。
 匯出完成的提示會顯示「N 筆交易 · M 個分期計劃」；若分期 DB 讀取失敗，會明確跳出警告
 （備份照樣下載，但裡面的 `installment_plans` 是空的）。
+
+### 匯出範圍（來源／月份／已刪除）
+
+匯出卡上方有三個篩選，**匯出完整 JSON** 與 **匯出交易 CSV** 都會套用：
+
+- **匯出來源**：全部／各來源（`taobao`、`jd`、`amazon`…，由現有交易的 `source` 自動列出）／「手動錄入（無來源）」
+- **匯出月份**：全部／各月份（由 `month_key` 自動列出，新到舊）
+- **已刪除資料**：預設「包含（完整備份）」；選「不包含」才會把軟刪除的資料濾掉
+
+規則：
+
+- 預設三項都是「全部 + 包含」＝**全量匯出**，行為與舊版完全一樣，`filters` 鍵不會出現
+- 一旦任何一項不是「全部」或改成「不含已刪除」，就會被視為**已篩選**：
+  - 檔名加後綴，例如 `expense-tracker-taobao-2026-12-20261224-1353.json`、
+    `transactions-taobao-2026-12-no-deleted-20261224-1353.csv`
+  - JSON 多一個 `filters` 鍵記錄 `source`、`month`、`include_deleted`
+  - 提示會加「· 已套用匯出篩選」，而且**不會**更新「上次匯出」時間（只有全量才算備份）
+- 只篩 `transactions`；`price_observations` / `products` / `stores` 沒有來源與月份概念，維持全量
+- **匯出分期計劃 CSV 一律全量**，不受篩選影響
+- 網購訂單匯入前的自動安全備份走的是 `exportJson(true)`，**永遠全量**，不會因為畫面篩選而備份不齊
 
 ### 交易 CSV（Excel 用）
 

@@ -301,6 +301,25 @@ html[data-theme="dark"] {
       匯出檔是「方案一 → 方案二/三」的遷移契約：保留所有原始紀錄與關聯 ID，
       含 <code>schema_version</code>、<code>exported_at</code>、<code>data.*</code> 各集合。
     </p>
+    <div class="imp-grid" style="margin-bottom:10px;">
+      <div class="field">
+        <label>匯出來源</label>
+        <select id="expFilterSource"><option value="">全部來源</option></select>
+      </div>
+      <div class="field">
+        <label>匯出月份</label>
+        <select id="expFilterMonth"><option value="">全部月份</option></select>
+      </div>
+      <div class="field">
+        <label>已刪除資料</label>
+        <select id="expIncludeDeleted">
+          <option value="1">包含（完整備份）</option>
+          <option value="0">不包含</option>
+        </select>
+      </div>
+    </div>
+    <p class="sub" id="expFilterHint" style="margin:0 0 12px;"></p>
+
     <div class="form-actions plain">
       <button class="btn btn-primary" id="exportJsonBtn">匯出完整 JSON</button>
       <button class="btn" id="exportCsvBtn">匯出交易 CSV</button>
@@ -774,11 +793,97 @@ html[data-theme="dark"] {
     return (Number(minor || 0) / unit).toFixed(unit === 1 ? 0 : 2);
   }
 
-  async function buildExportPayload(db) {
+  // ---------- 匯出範圍篩選 ----------
+  function readExportFilters() {
+    return {
+      source: document.getElementById('expFilterSource').value,
+      month: document.getElementById('expFilterMonth').value,
+      includeDeleted: document.getElementById('expIncludeDeleted').value === '1',
+    };
+  }
+
+  function isFiltered(f) {
+    return !!(f && (f.source || f.month)) || (!!f && f.includeDeleted === false);
+  }
+
+  function applyTxFilters(rows, f) {
+    if (!f) return rows;
+    return rows.filter((t) => {
+      if (!f.includeDeleted && t.deleted_at) return false;
+      if (f.source === '__none') {
+        if (t.source) return false;
+      } else if (f.source && t.source !== f.source) {
+        return false;
+      }
+      if (f.month && t.month_key !== f.month) return false;
+      return true;
+    });
+  }
+
+  function filterSuffix(f) {
+    if (!isFiltered(f)) return '';
+    const parts = [];
+    if (f.source) parts.push(f.source === '__none' ? 'manual' : f.source);
+    if (f.month) parts.push(f.month);
+    if (!f.includeDeleted) parts.push('no-deleted');
+    return parts.length ? '-' + parts.join('-') : '';
+  }
+
+  function renderExportFilterHint() {
+    const el = document.getElementById('expFilterHint');
+    if (!el) return;
+    const f = readExportFilters();
+    if (!isFiltered(f)) {
+      el.textContent = '目前是「全量匯出」：所有來源、所有月份、含已刪除資料（完整備份用）。';
+      return;
+    }
+    const bits = [];
+    bits.push(f.source ? `來源 ${f.source === '__none' ? '手動錄入（無來源）' : f.source}` : '所有來源');
+    bits.push(f.month || '所有月份');
+    bits.push(f.includeDeleted ? '含已刪除' : '不含已刪除');
+    el.textContent = `目前已篩選：${bits.join(' · ')}；分期計劃 CSV 一律全量。`;
+  }
+
+  // 用現有交易填充來源／月份下拉
+  async function refreshExportFilters() {
+    const srcSel = document.getElementById('expFilterSource');
+    const monSel = document.getElementById('expFilterMonth');
+    if (!srcSel || !monSel) return;
+
+    const keepSrc = srcSel.value;
+    const keepMon = monSel.value;
+
+    let rows = [];
+    try {
+      const db = await openDB();
+      rows = await getAll(db, 'transactions');
+      db.close();
+    } catch (err) {
+      console.warn('[export] 讀取交易失敗', err);
+    }
+
+    const sources = Array.from(new Set(rows.map(t => t.source).filter(Boolean))).sort();
+    const hasManual = rows.some(t => !t.source);
+    const months = Array.from(new Set(rows.map(t => t.month_key).filter(Boolean))).sort().reverse();
+
+    srcSel.innerHTML = '<option value="">全部來源</option>'
+      + sources.map(v => `<option value="${esc(v)}">${esc(v)}</option>`).join('')
+      + (hasManual ? '<option value="__none">手動錄入（無來源）</option>' : '');
+    monSel.innerHTML = '<option value="">全部月份</option>'
+      + months.map(v => `<option value="${esc(v)}">${esc(v)}</option>`).join('');
+
+    if (keepSrc && Array.from(srcSel.options).some(o => o.value === keepSrc)) srcSel.value = keepSrc;
+    if (keepMon && Array.from(monSel.options).some(o => o.value === keepMon)) monSel.value = keepMon;
+    renderExportFilterHint();
+  }
+
+  async function buildExportPayload(db, filters) {
     const data = {};
     for (const name of STORES) {
       data[name] = await getAll(db, name);
     }
+    // 只篩交易；物價／商品／店鋪沒有來源與月份概念，維持全量
+    if (filters) data.transactions = applyTxFilters(data.transactions, filters);
     const planRes = await loadPlansForExport();
     data.installment_plans = planRes.plans;
     planExportError = planRes.error;
@@ -797,31 +902,47 @@ html[data-theme="dark"] {
       source: 'manual',
     }));
 
-    return {
+    const payload = {
       schema_version: SCHEMA_VERSION,
       exported_at: nowISO(),
       app_version: APP_VERSION,
       base_currency: 'HKD',
       data,
     };
+    if (filters && isFiltered(filters)) {
+      payload.filters = {
+        source: filters.source || null,
+        month: filters.month || null,
+        include_deleted: !!filters.includeDeleted,
+      };
+    }
+    return payload;
   }
 
-  async function exportJson() {
+  async function exportJson(full) {
     try {
+      const filters = full
+        ? { source: '', month: '', includeDeleted: true }
+        : readExportFilters();
+
       const db = await openDB();
-      const payload = await buildExportPayload(db);
-      const name = `expense-tracker-${stamp()}.json`;
+      const payload = await buildExportPayload(db, filters);
+      db.close();
+
+      const name = `expense-tracker${filterSuffix(filters)}-${stamp()}.json`;
       download(name, JSON.stringify(payload, null, 2), 'application/json');
-      localStorage.setItem(LS_KEYS.lastExportAt, payload.exported_at);
+      // 只有全量備份才算「上次備份時間」
+      if (!isFiltered(filters)) localStorage.setItem(LS_KEYS.lastExportAt, payload.exported_at);
       renderInfo();
 
       const d = payload.data || {};
       const txCount = (d.transactions || []).filter(t => !t.deleted_at).length;
       const planCount = (d.installment_plans || []).length;
+      const scope = isFiltered(filters) ? ' · 已套用匯出篩選' : '';
       if (planExportError) {
-        toast(`已匯出 ${name}（${txCount} 筆交易），但分期計劃讀取失敗：${planExportError}`, true);
+        toast(`已匯出 ${name}（${txCount} 筆交易）${scope}，但分期計劃讀取失敗：${planExportError}`, true);
       } else {
-        toast(`已匯出 ${name}（${txCount} 筆交易 · ${planCount} 個分期計劃）`);
+        toast(`已匯出 ${name}（${txCount} 筆交易 · ${planCount} 個分期計劃）${scope}`);
       }
     } catch (err) {
       console.error(err);
@@ -836,9 +957,12 @@ html[data-theme="dark"] {
 
   async function exportCsv() {
     try {
+      const filters = readExportFilters();
+
       const db = await openDB();
-      const rows = await getAll(db, 'transactions');
+      const allRows = await getAll(db, 'transactions');
       db.close();
+      const rows = applyTxFilters(allRows, filters);
 
       const planRes = await loadPlansForExport();
       const planById = new Map(planRes.plans.map(p => [p.id, p]));
@@ -862,8 +986,13 @@ html[data-theme="dark"] {
         .sort((a, b) => String(a.date).localeCompare(String(b.date)))
         .forEach(r => lines.push(headers.map(h => csvCell(h === 'plan_title' ? planTitleOf(r) : r[h])).join(',')));
       // BOM 讓 Excel 正確辨識 UTF-8 中文
-      download(`transactions-${stamp()}.csv`, '\ufeff' + lines.join('\r\n'), 'text/csv;charset=utf-8');
-      toast(`已匯出 ${rows.length} 筆交易`);
+      const scope = isFiltered(filters) ? '（已篩選）' : '';
+      download(
+        `transactions${filterSuffix(filters)}-${stamp()}.csv`,
+        '\ufeff' + lines.join('\r\n'),
+        'text/csv;charset=utf-8'
+      );
+      toast(`已匯出 ${rows.length} 筆交易${scope}`);
     } catch (err) {
       console.error(err);
       toast('匯出 CSV 失敗：' + err.message, true);
@@ -916,7 +1045,7 @@ html[data-theme="dark"] {
       });
 
       download(`installment-plans-${stamp()}.csv`, '\ufeff' + lines.join('\r\n'), 'text/csv;charset=utf-8');
-      toast(`已匯出 ${plans.length} 個分期計劃`);
+      toast(`已匯出 ${plans.length} 個分期計劃（全量，不受匯出篩選影響）`);
     } catch (err) {
       console.error(err);
       toast('匯出分期計劃 CSV 失敗：' + err.message, true);
@@ -1476,7 +1605,8 @@ html[data-theme="dark"] {
 
     try {
       // 先備份（觸發下載）
-      await exportJson();
+      // 匯入前的安全備份一定是全量，不受匯出篩選影響
+      await exportJson(true);
 
       const db = await openDB();
       const now = nowISO();
@@ -1663,6 +1793,7 @@ html[data-theme="dark"] {
       document.getElementById('infoProduct').textContent = `${counts[2]} 筆`;
       document.getElementById('infoStore').textContent = `${counts[3]} 筆`;
       document.getElementById('dbStatus').textContent = `IndexedDB v${DB_VERSION}`;
+      await refreshExportFilters();
     } catch (err) {
       document.getElementById('dbStatus').textContent = 'IndexedDB 讀取失敗';
       console.error(err);
@@ -1675,9 +1806,12 @@ html[data-theme="dark"] {
     document.getElementById('resetDisplayBtn').addEventListener('click', resetDisplayCurrency);
     document.getElementById('saveRatesBtn').addEventListener('click', saveRates);
     document.getElementById('resetRatesBtn').addEventListener('click', resetRates);
-    document.getElementById('exportJsonBtn').addEventListener('click', exportJson);
+    document.getElementById('exportJsonBtn').addEventListener('click', () => exportJson());
     document.getElementById('exportCsvBtn').addEventListener('click', exportCsv);
     document.getElementById('exportPlanCsvBtn').addEventListener('click', exportPlanCsv);
+    ['expFilterSource', 'expFilterMonth', 'expIncludeDeleted'].forEach((id) => {
+      document.getElementById(id).addEventListener('change', renderExportFilterHint);
+    });
     document.getElementById('clearAllBtn').addEventListener('click', clearAll);
     document.getElementById('refreshInfoBtn').addEventListener('click', renderInfo);
 
@@ -1721,6 +1855,7 @@ html[data-theme="dark"] {
       .map(c => `<option value="${c.code}">${c.code} - ${c.name}</option>`).join('');
     shopCcy.value = 'CNY';
     renderShopBatches();
+    await refreshExportFilters();
 
     await renderInfo();
   }

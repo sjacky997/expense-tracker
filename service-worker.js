@@ -19,7 +19,7 @@
 'use strict';
 
 /* ---------- 版本與快取名稱 ---------- */
-const VERSION = 'v13';  // v13：匯出分期計劃 CSV、交易 CSV 加計劃欄、匯出提示帶數量
+const VERSION = 'v14';  // v14：匯出範圍篩選（來源／月份／已刪除）
 const APP_CACHE = `app-shell-${VERSION}`;
 const CDN_CACHE = `cdn-${VERSION}`;
 const OFFLINE_FALLBACK = './index.html';
