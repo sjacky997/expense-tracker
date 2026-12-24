@@ -20,8 +20,8 @@
   --radius: 12px;
   --shadow: 0 1px 2px rgba(0,0,0,.04), 0 4px 12px rgba(0,0,0,.04);
   /* 深色模式延伸色（淺色基準值） */
-  --surface-2: var(--surface-2);
-  --hover: var(--hover);
+  --surface-2: #f1f3f6;
+  --hover: #f4f5f7;
   --text-strong: #111827;
   --primary-strong: #1d4ed8;
   --danger-strong: #b91c1c;
@@ -278,6 +278,7 @@ html[data-theme="dark"] {
     <p class="sub">
       定義「1 單位外幣 = 多少 HKD」，存於 <code>localStorage.exchange_rates</code>。
       目前各頁面仍使用內建的 <code>RATE_TO_HKD</code>；改為統一讀本表是下一步重構項目。
+      匯率浮動想記「當日真實價」時，在交易頁把匯率欄切到「手動」逐筆輸入即可，該筆會記住自己的匯率，不受本表日後改動影響。
     </p>
     <div class="table-wrap">
       <table>
@@ -978,7 +979,7 @@ html[data-theme="dark"] {
       const headers = [
         'date', 'type', 'category', 'subcategory', 'channel', 'platform',
         'store_name', 'product_name', 'original_currency', 'original_amount_minor',
-        'exchange_rate', 'base_currency', 'base_amount_minor', 'note',
+        'exchange_rate', 'exchange_rate_source', 'base_currency', 'base_amount_minor', 'note',
         'plan_title', 'plan_id', 'period_no',
         'rating', 'rating_note', 'rated_at', 'source', 'external_id',
         'import_batch_id', 'deleted_at',

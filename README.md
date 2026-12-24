@@ -178,7 +178,7 @@ Dashboard 在分期卡下方多一張「低分支出」卡（沒有 1–2 星的
 ## Service Worker（離線與更新提示）
 
 - 註冊寫在 `assets/js/theme.js` 尾段，五個頁面都會載入，因此都會註冊；`file://` 開檔不註冊
-- 快取版本 `service-worker.js` 的 `VERSION`（現為 `v15`），`activate` 時清掉非當前版本
+- 快取版本 `service-worker.js` 的 `VERSION`（現為 `v16`），`activate` 時清掉非當前版本
 - **更新流程**：新版安裝完成但未接管時，畫面底部跳「記帳本有新版本，重新載入即會更新」，
   按「重新載入」才 `postMessage('SKIP_WAITING')` + reload；按「稍後」就先留在舊版。
   SW 的 `install` 不再自動 `skipWaiting()`，所以不會靜默換版、也不會新舊檔混用
@@ -282,6 +282,7 @@ expense-tracker/
 - `id`：UUID v4；交易與物價皆為軟刪除（`deleted_at` 非 null）。
 - 日期：`date` 為 `YYYY-MM-DD`，另存 `month_key`（`YYYY-MM`）與 `year_key`（`YYYY`）供聚合。
 - 金額三層：`original_currency` + `original_amount_minor` → `exchange_rate` → `base_currency` + `base_amount_minor`。
+- 匯率來源：交易表單的匯率欄可切「自動 / 手動」。自動＝讀設定頁匯率表（`rateFor()`）；手動＝逐筆輸入當日實際匯率（適合匯率浮動時確保折算真實）。寫入時記 `exchange_rate_source`（`auto` / `manual`）與 `exchange_rate_date`（＝交易日），歷史金額因此固定，不會因日後改匯率表而被重算。HKD 為基準幣，匯率固定 1，手動選項停用。
 - 交易分類為兩級：`category` / `subcategory`（餐飲、居住、交通、購物、休閒娛樂、其他）。
 - 渠道與平台連動：`channel = offline` 時 `platform` 強制為 `offline`，表單不可選其他平台。
 - 轉帳：`type = 'transfer'`，用 `transfer_from` / `transfer_to` 記錄流向；若由分期產生，另帶 `plan_id` / `period_no`。
@@ -340,7 +341,8 @@ expense-tracker/
 
 ```
 date, type, category, subcategory, channel, platform, store_name, product_name,
-original_currency, original_amount_minor, exchange_rate, base_currency, base_amount_minor, note,
+original_currency, original_amount_minor, exchange_rate, exchange_rate_source,
+base_currency, base_amount_minor, note,
 plan_title, plan_id, period_no,
 rating, rating_note, rated_at, source, external_id, import_batch_id, deleted_at
 ```

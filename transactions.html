@@ -21,8 +21,8 @@
   --radius: 12px;
   --shadow: 0 1px 2px rgba(0,0,0,.04), 0 4px 12px rgba(0,0,0,.04);
   /* 深色模式延伸色（淺色基準值） */
-  --surface-2: var(--surface-2);
-  --hover: var(--hover);
+  --surface-2: #f1f3f6;
+  --hover: #f4f5f7;
   --text-strong: #111827;
   --primary-strong: #1d4ed8;
   --danger-strong: #b91c1c;
@@ -133,6 +133,13 @@ select:focus, input:focus, textarea:focus { outline: 2px solid var(--primary-sof
 }
 .seg button.active[data-type="expense"] { background: var(--expense); color: #fff; }
 .seg button.active[data-type="income"] { background: var(--income); color: #fff; }
+.seg button:disabled { opacity: .35; cursor: not-allowed; }
+
+.seg-rate button { padding: 6px 10px; font-size: 12px; }
+.seg-rate button.active { background: var(--primary); color: #fff; }
+.rate-row { display: flex; gap: 8px; align-items: center; }
+.rate-row #fRate { flex: 1; min-width: 0; text-align: right; }
+.rate-row #fRate[readonly] { background: var(--surface-2); color: var(--muted); cursor: default; }
 
 .filters {
   display: flex; gap: 10px; flex-wrap: wrap; align-items: center;
@@ -444,7 +451,14 @@ html[data-theme="dark"] {
         </div>
         <div class="field" id="fRateField">
           <label>匯率（1 原幣 = ? HKD）</label>
-          <input type="number" id="fRate" step="0.0001" min="0" placeholder="自動帶入">
+          <div class="rate-row">
+            <div class="seg seg-rate" id="rateSeg">
+              <button type="button" data-rate-mode="auto" class="active">自動</button>
+              <button type="button" data-rate-mode="manual">手動</button>
+            </div>
+            <input type="number" id="fRate" step="0.0001" min="0" placeholder="1.0000" readonly>
+          </div>
+          <span class="spec" id="rateHint">參考匯率 1（HKD 為基準幣，匯率固定 1）</span>
         </div>
         <div class="field" id="fBaseField">
           <label>HKD 折算（自動）</label>
@@ -929,6 +943,7 @@ html[data-theme="dark"] {
       original_currency: cur,
       original_amount_minor: period.amount_minor,
       exchange_rate: rate,
+      exchange_rate_source: 'auto',
       exchange_rate_date: date,
       base_currency: 'HKD',
       base_amount_minor: toBaseMinor(period.amount_minor, cur, rate),
@@ -1457,6 +1472,57 @@ html[data-theme="dark"] {
     syncPlatformByChannel();
   }
 
+  // ---------- 匯率：自動參考 / 手動輸入 ----------
+  let rateMode = 'auto';   // 'auto' = 用設定頁匯率表；'manual' = 這筆自己填當日實際匯率
+
+  function rateIsBase(cur) { return cur === 'HKD'; }
+
+  // 回傳這一筆要用的匯率；手動模式填了無效值時回傳 null
+  function currentRate(cur) {
+    if (rateIsBase(cur)) return 1;
+    if (rateMode !== 'manual') return rateFor(cur);
+    const v = parseFloat(document.getElementById('fRate').value);
+    return isFinite(v) && v > 0 ? v : null;
+  }
+
+  function rateDiffText(manual, auto) {
+    if (!auto) return '';
+    const pct = ((manual - auto) / auto) * 100;
+    if (Math.abs(pct) < 0.01) return '（與參考匯率相同）';
+    return `（比參考 ${auto} ${pct > 0 ? '+' : ''}${pct.toFixed(2)}%）`;
+  }
+
+  function renderRateState() {
+    const cur = document.getElementById('fCurrency').value;
+    const input = document.getElementById('fRate');
+    const hint = document.getElementById('rateHint');
+    const seg = document.getElementById('rateSeg');
+    const isBase = rateIsBase(cur);
+    if (isBase) rateMode = 'auto';
+
+    seg.querySelectorAll('button').forEach(b => {
+      b.classList.toggle('active', b.dataset.rateMode === rateMode);
+      if (b.dataset.rateMode === 'manual') b.disabled = isBase;
+    });
+
+    if (rateMode === 'auto') {
+      input.readOnly = true;
+      input.value = isBase ? '1' : String(rateFor(cur));
+      hint.textContent = isBase
+        ? 'HKD 為基準幣，匯率固定 1'
+        : `自動參考匯率 ${rateFor(cur)}（設定頁匯率表，非即時牌價；要用當日實際價就切「手動」）`;
+      return;
+    }
+
+    input.readOnly = false;
+    const v = parseFloat(input.value);
+    if (!isFinite(v) || v <= 0) {
+      hint.textContent = '手動匯率：請輸入大於 0 的數字';
+    } else {
+      hint.textContent = `手動匯率 ${v} ${rateDiffText(v, rateFor(cur))}`;
+    }
+  }
+
   function bindPreview() {
     const amount = document.getElementById('fAmount');
     const currency = document.getElementById('fCurrency');
@@ -1466,9 +1532,13 @@ html[data-theme="dark"] {
 
     function update() {
       const cur = currency.value;
-      const autoRate = rateFor(cur);
+      const usedRate = currentRate(cur);
       const amt = parseFloat(amount.value);
-      const usedRate = parseFloat(rate.value) || autoRate;
+      if (usedRate === null) {
+        preview.value = '';
+        hint.innerHTML = 'HKD 折算：—（手動匯率無效）';
+        return;
+      }
       if (!isFinite(amt) || amt < 0) {
         preview.value = '';
         hint.innerHTML = 'HKD 折算：—';
@@ -1478,16 +1548,29 @@ html[data-theme="dark"] {
       const baseMinor = toBaseMinor(origMinor, cur, usedRate);
       const baseStr = fmtMoney(baseMinor, 'HKD');
       preview.value = baseStr;
-      hint.innerHTML = `HKD 折算：<strong>${escapeHtml(baseStr)}</strong>（匯率 ${usedRate}）`;
+      hint.innerHTML = `HKD 折算：<strong>${escapeHtml(baseStr)}</strong>（匯率 ${usedRate}${rateMode === 'manual' ? ' · 手動' : ''}）`;
     }
+
+    document.getElementById('rateSeg').addEventListener('click', (e) => {
+      const btn = e.target.closest('button[data-rate-mode]');
+      if (!btn || btn.disabled) return;
+      rateMode = btn.dataset.rateMode === 'manual' ? 'manual' : 'auto';
+      renderRateState();
+      if (rateMode === 'manual') { rate.focus(); rate.select(); }
+      update();
+    });
 
     amount.addEventListener('input', update);
     currency.addEventListener('change', () => {
-      rate.value = '';
-      rate.placeholder = `自動 ${rateFor(currency.value)}`;
+      rateMode = 'auto';       // 換貨幣＝舊的手動匯率失效，回到新貨幣的參考值
+      renderRateState();
       update();
     });
-    rate.addEventListener('input', update);
+    rate.addEventListener('input', () => {
+      renderRateState();
+      update();
+    });
+    renderRateState();
     update();
   }
 
@@ -1502,7 +1585,6 @@ html[data-theme="dark"] {
     const productName = document.getElementById('fProduct').value.trim();
     const currency = document.getElementById('fCurrency').value;
     const amountMajor = parseFloat(document.getElementById('fAmount').value);
-    const rateInput = parseFloat(document.getElementById('fRate').value);
     const note = document.getElementById('fNote').value.trim();
     const category = document.getElementById('fCategory').value;
     const subcategory = document.getElementById('fSubcategory').value;
@@ -1532,7 +1614,12 @@ html[data-theme="dark"] {
       platform = 'taobao';
     }
 
-    const rate = isFinite(rateInput) && rateInput > 0 ? rateInput : rateFor(currency);
+    const rate = currentRate(currency);
+    if (rate === null) {
+      toast('手動匯率請輸入大於 0 的數字');
+      document.getElementById('fRate').focus();
+      return;
+    }
     const unit = minorUnitOf(currency);
 
     const originalMinor = Math.round(amountMajor * unit);
@@ -1559,6 +1646,7 @@ html[data-theme="dark"] {
       original_currency: currency,
       original_amount_minor: originalMinor,
       exchange_rate: rate,
+      exchange_rate_source: rateMode,
       exchange_rate_date: date,
       base_currency: 'HKD',
       base_amount_minor: baseMinor,
@@ -1591,13 +1679,10 @@ html[data-theme="dark"] {
   }
 
   function bindPreviewReset() {
-    const currency = document.getElementById('fCurrency');
-    const rate = document.getElementById('fRate');
-    const preview = document.getElementById('fBasePreview');
-    const hint = document.getElementById('calcHint');
-    rate.placeholder = `自動 ${rateFor(currency.value)}`;
-    preview.value = '';
-    hint.innerHTML = 'HKD 折算：—';
+    rateMode = 'auto';
+    renderRateState();
+    document.getElementById('fBasePreview').value = '';
+    document.getElementById('calcHint').innerHTML = 'HKD 折算：—';
   }
 
   function bindFilters() {
@@ -1807,6 +1892,9 @@ html[data-theme="dark"] {
       const base = fmtMoney(t.base_amount_minor, t.base_currency || 'HKD');
       const sign = isTransfer ? '' : (isIncome ? '+' : '−');
       const rateStr = Number(t.exchange_rate).toFixed(4).replace(/0+$/, '').replace(/\.$/, '');
+      const rateCell = t.exchange_rate_source === 'manual'
+        ? `${escapeHtml(rateStr)}<span class="spec" title="手動輸入的匯率"> 手動</span>`
+        : escapeHtml(rateStr);
 
       const storeCell = t.store_name ? escapeHtml(t.store_name) : '<span class="spec">—</span>';
       const productCell = t.product_name ? escapeHtml(t.product_name) : '<span class="spec">—</span>';
@@ -1823,7 +1911,7 @@ html[data-theme="dark"] {
           <td>${productCell}</td>
           <td>${ratingCell}</td>
           <td class="num ${amtClass}">${sign}${escapeHtml(orig)}</td>
-          <td class="num">${escapeHtml(rateStr)}</td>
+          <td class="num">${rateCell}</td>
           <td class="num ${amtClass}">${sign}${escapeHtml(base)}</td>
           <td>${noteCell}</td>
           <td><button class="btn btn-sm btn-danger" data-del="${escapeHtml(t.id)}">刪除</button></td>
@@ -1917,6 +2005,7 @@ html[data-theme="dark"] {
         original_currency: s.cur,
         original_amount_minor: origMinor,
         exchange_rate: rate,
+        exchange_rate_source: 'auto',
         exchange_rate_date: s.date,
         base_currency: 'HKD',
         base_amount_minor: baseMinor,
