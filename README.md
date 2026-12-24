@@ -110,6 +110,16 @@
 不動主 DB `expense_tracker_db` 的版本，避免五頁版本不同步造成 `VersionError`。
 設定頁的匯出／匯入／清空都已涵蓋 `installment_plans`。
 
+分期計劃的匯出有三條路：
+
+- **匯出完整 JSON**：`data.installment_plans` 帶走整個計劃物件（含 `period_amounts` 逐期金額），
+  匯入時寫回獨立 DB（同 id 覆蓋）；已繳期數由帶 `plan_id` 的轉帳推導，所以還原後進度、逾期都正確
+- **匯出交易 CSV**：已繳的轉帳多三欄 `plan_title`（卡名 · 項目）、`plan_id`、`period_no`，可對回哪個計劃的第幾期
+- **匯出分期計劃 CSV**（`installment-plans-YYYYMMDD-HHMM.csv`）：一個計劃一列，金額已換成主幣單位
+  （`6000.00` 而非 `600000`），欄位為
+  `card_name, title, currency, total, periods, per_period, period_amounts, paid_count, paid_amount, remaining_amount, next_period_month, first_period, payoff_month, payment_account, created_at`；
+  `period_amounts` 只在有逐期自訂金額時填，以 ` / ` 分隔
+
 > 尚未做（刻意留給下一輪）：Dashboard 上的逾期提示（目前只在交易頁）。
 
 ## Dashboard 年月選擇
@@ -168,7 +178,7 @@ Dashboard 在分期卡下方多一張「低分支出」卡（沒有 1–2 星的
 ## Service Worker（離線與更新提示）
 
 - 註冊寫在 `assets/js/theme.js` 尾段，五個頁面都會載入，因此都會註冊；`file://` 開檔不註冊
-- 快取版本 `service-worker.js` 的 `VERSION`（現為 `v12`），`activate` 時清掉非當前版本
+- 快取版本 `service-worker.js` 的 `VERSION`（現為 `v13`），`activate` 時清掉非當前版本
 - **更新流程**：新版安裝完成但未接管時，畫面底部跳「記帳本有新版本，重新載入即會更新」，
   按「重新載入」才 `postMessage('SKIP_WAITING')` + reload；按「稍後」就先留在舊版。
   SW 的 `install` 不再自動 `skipWaiting()`，所以不會靜默換版、也不會新舊檔混用
@@ -301,6 +311,21 @@ expense-tracker/
 ```
 
 `installment_plans` 來自獨立 DB `expense_tracker_plans`，匯出時一併帶上（舊備份沒有這個鍵也能匯入）。
+匯出完成的提示會顯示「N 筆交易 · M 個分期計劃」；若分期 DB 讀取失敗，會明確跳出警告
+（備份照樣下載，但裡面的 `installment_plans` 是空的）。
+
+### 交易 CSV（Excel 用）
+
+`transactions-YYYYMMDD-HHMM.csv`，UTF-8 帶 BOM，按日期排序，欄位順序：
+
+```
+date, type, category, subcategory, channel, platform, store_name, product_name,
+original_currency, original_amount_minor, exchange_rate, base_currency, base_amount_minor, note,
+plan_title, plan_id, period_no,
+rating, rating_note, rated_at, source, external_id, import_batch_id, deleted_at
+```
+
+金額欄是整數最小單位（分／日元圓），Excel 要顯示成元請自行除 100（JPY／KRW 不用除）。
 
 規格細節見 [`docs/export-format.md`](docs/export-format.md)。
 

@@ -304,6 +304,7 @@ html[data-theme="dark"] {
     <div class="form-actions plain">
       <button class="btn btn-primary" id="exportJsonBtn">匯出完整 JSON</button>
       <button class="btn" id="exportCsvBtn">匯出交易 CSV</button>
+      <button class="btn" id="exportPlanCsvBtn">匯出分期計劃 CSV</button>
       <label class="btn" for="importFile" style="display:inline-flex;align-items:center;">匯入 JSON</label>
       <input type="file" id="importFile" accept="application/json,.json" hidden>
       <button class="btn btn-danger" id="clearAllBtn" style="margin-left:auto;">清空所有資料</button>
@@ -691,19 +692,96 @@ html[data-theme="dark"] {
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
+  // ---------- 分期計劃：匯出用（獨立 DB） ----------
+  let planExportError = '';
+
+  function monthIndex(monthKey) {
+    return Number(String(monthKey).slice(0, 4)) * 12 + (Number(String(monthKey).slice(5, 7)) - 1);
+  }
+  function monthKeyFromIndex(idx) {
+    return `${Math.floor(idx / 12)}-${String((idx % 12) + 1).padStart(2, '0')}`;
+  }
+  function addMonths(monthKey, n) {
+    return monthKeyFromIndex(monthIndex(monthKey) + n);
+  }
+
+  // 與交易頁一致的每期金額：先逐期覆寫（長度合期數、加總等於總額），否則均攤、尾期補差額
+  function planAmountList(plan) {
+    const n = Number(plan.periods) || 0;
+    const total = Number(plan.total_minor) || 0;
+    const overrides = Array.isArray(plan.period_amounts) ? plan.period_amounts : null;
+    if (overrides && n > 0 && overrides.length === n) {
+      const clean = overrides.map(a => Math.max(Math.round(Number(a) || 0), 0));
+      if (clean.reduce((sum, a) => sum + a, 0) === total) return clean;
+    }
+    const per = Number(plan.per_period_minor) || (n ? Math.round(total / n) : 0);
+    const list = [];
+    let remaining = total;
+    for (let i = 1; i <= n; i += 1) {
+      const amount = i === n ? remaining : Math.min(per, remaining);
+      list.push(amount);
+      remaining -= amount;
+    }
+    return list;
+  }
+
+  function planPeriodList(plan) {
+    return planAmountList(plan).map((amount, i) => ({
+      no: i + 1,
+      month: addMonths(plan.first_period, i),
+      amount_minor: amount,
+    }));
+  }
+
+  async function loadPlansForExport() {
+    try {
+      const pdb = await openPlanDB();
+      const plans = await getAll(pdb, PLAN_STORE);
+      pdb.close();
+      return { plans, error: '' };
+    } catch (err) {
+      return { plans: [], error: err.message || String(err) };
+    }
+  }
+
+  // 已繳 = 帶 plan_id 的未刪除轉帳；回傳 { count, paidMinor, nextMonth, periods }
+  function planPaidInfo(plan, txs) {
+    const periods = planPeriodList(plan);
+    const paid = new Map();
+    txs.forEach((t) => {
+      if (t.deleted_at || t.plan_id !== plan.id) return;
+      paid.set(Number(t.period_no), t);
+    });
+    let paidMinor = 0;
+    const unpaid = [];
+    periods.forEach((p) => {
+      const tx = paid.get(p.no);
+      if (tx) paidMinor += Number(tx.original_amount_minor || p.amount_minor);
+      else unpaid.push(p);
+    });
+    return {
+      periods,
+      paidCount: periods.length - unpaid.length,
+      paidMinor,
+      remainingMinor: Math.max((Number(plan.total_minor) || 0) - paidMinor, 0),
+      next: unpaid[0] || null,
+      payoffMonth: periods.length ? periods[periods.length - 1].month : (plan.first_period || ''),
+    };
+  }
+
+  function majorStr(minor, currency) {
+    const unit = minorUnitOf(currency);
+    return (Number(minor || 0) / unit).toFixed(unit === 1 ? 0 : 2);
+  }
+
   async function buildExportPayload(db) {
     const data = {};
     for (const name of STORES) {
       data[name] = await getAll(db, name);
     }
-    try {
-      const pdb = await openPlanDB();
-      data.installment_plans = await getAll(pdb, PLAN_STORE);
-      pdb.close();
-    } catch (err) {
-      console.warn('[export] 分期計劃讀取失敗', err);
-      data.installment_plans = [];
-    }
+    const planRes = await loadPlansForExport();
+    data.installment_plans = planRes.plans;
+    planExportError = planRes.error;
     // 維持匯出契約的集合形狀：settings / countries / exchange_rates
     data.settings = [
       { key: 'base_currency', value: 'HKD' },
@@ -736,7 +814,15 @@ html[data-theme="dark"] {
       download(name, JSON.stringify(payload, null, 2), 'application/json');
       localStorage.setItem(LS_KEYS.lastExportAt, payload.exported_at);
       renderInfo();
-      toast(`已匯出 ${name}`);
+
+      const d = payload.data || {};
+      const txCount = (d.transactions || []).filter(t => !t.deleted_at).length;
+      const planCount = (d.installment_plans || []).length;
+      if (planExportError) {
+        toast(`已匯出 ${name}（${txCount} 筆交易），但分期計劃讀取失敗：${planExportError}`, true);
+      } else {
+        toast(`已匯出 ${name}（${txCount} 筆交易 · ${planCount} 個分期計劃）`);
+      }
     } catch (err) {
       console.error(err);
       toast('匯出失敗：' + err.message, true);
@@ -752,10 +838,21 @@ html[data-theme="dark"] {
     try {
       const db = await openDB();
       const rows = await getAll(db, 'transactions');
+      db.close();
+
+      const planRes = await loadPlansForExport();
+      const planById = new Map(planRes.plans.map(p => [p.id, p]));
+      const planTitleOf = (t) => {
+        const p = t.plan_id ? planById.get(t.plan_id) : null;
+        if (!p) return '';
+        return [p.card_name, p.title].filter(Boolean).join(' · ');
+      };
+
       const headers = [
         'date', 'type', 'category', 'subcategory', 'channel', 'platform',
         'store_name', 'product_name', 'original_currency', 'original_amount_minor',
         'exchange_rate', 'base_currency', 'base_amount_minor', 'note',
+        'plan_title', 'plan_id', 'period_no',
         'rating', 'rating_note', 'rated_at', 'source', 'external_id',
         'import_batch_id', 'deleted_at',
       ];
@@ -763,13 +860,66 @@ html[data-theme="dark"] {
       rows
         .slice()
         .sort((a, b) => String(a.date).localeCompare(String(b.date)))
-        .forEach(r => lines.push(headers.map(h => csvCell(r[h])).join(',')));
+        .forEach(r => lines.push(headers.map(h => csvCell(h === 'plan_title' ? planTitleOf(r) : r[h])).join(',')));
       // BOM 讓 Excel 正確辨識 UTF-8 中文
       download(`transactions-${stamp()}.csv`, '\ufeff' + lines.join('\r\n'), 'text/csv;charset=utf-8');
       toast(`已匯出 ${rows.length} 筆交易`);
     } catch (err) {
       console.error(err);
       toast('匯出 CSV 失敗：' + err.message, true);
+    }
+  }
+
+  async function exportPlanCsv() {
+    try {
+      const planRes = await loadPlansForExport();
+      if (planRes.error) throw new Error('分期計劃讀取失敗：' + planRes.error);
+
+      const db = await openDB();
+      const txs = await getAll(db, 'transactions');
+      db.close();
+
+      const headers = [
+        'card_name', 'title', 'currency', 'total', 'periods', 'per_period',
+        'period_amounts', 'paid_count', 'paid_amount', 'remaining_amount',
+        'next_period_month', 'first_period', 'payoff_month', 'payment_account', 'created_at',
+      ];
+      const lines = [headers.join(',')];
+      const plans = planRes.plans
+        .filter(p => !p.deleted_at)
+        .sort((a, b) => String(a.first_period).localeCompare(String(b.first_period)));
+
+      plans.forEach((p) => {
+        const cur = p.currency || 'HKD';
+        const st = planPaidInfo(p, txs);
+        const custom = Array.isArray(p.period_amounts) && p.period_amounts.length === Number(p.periods);
+        const rec = {
+          card_name: p.card_name || '',
+          title: p.title || '',
+          currency: cur,
+          total: majorStr(p.total_minor, cur),
+          periods: Number(p.periods) || 0,
+          per_period: majorStr(p.per_period_minor, cur),
+          period_amounts: custom
+            ? planAmountList(p).map(a => (a / minorUnitOf(cur)).toFixed(minorUnitOf(cur) === 1 ? 0 : 2)).join(' / ')
+            : '',
+          paid_count: st.paidCount,
+          paid_amount: majorStr(st.paidMinor, cur),
+          remaining_amount: majorStr(st.remainingMinor, cur),
+          next_period_month: st.next ? st.next.month : '',
+          first_period: p.first_period || '',
+          payoff_month: st.payoffMonth,
+          payment_account: p.payment_account || '',
+          created_at: p.created_at || '',
+        };
+        lines.push(headers.map(h => csvCell(rec[h])).join(','));
+      });
+
+      download(`installment-plans-${stamp()}.csv`, '\ufeff' + lines.join('\r\n'), 'text/csv;charset=utf-8');
+      toast(`已匯出 ${plans.length} 個分期計劃`);
+    } catch (err) {
+      console.error(err);
+      toast('匯出分期計劃 CSV 失敗：' + err.message, true);
     }
   }
 
@@ -1527,6 +1677,7 @@ html[data-theme="dark"] {
     document.getElementById('resetRatesBtn').addEventListener('click', resetRates);
     document.getElementById('exportJsonBtn').addEventListener('click', exportJson);
     document.getElementById('exportCsvBtn').addEventListener('click', exportCsv);
+    document.getElementById('exportPlanCsvBtn').addEventListener('click', exportPlanCsv);
     document.getElementById('clearAllBtn').addEventListener('click', clearAll);
     document.getElementById('refreshInfoBtn').addEventListener('click', renderInfo);
 
