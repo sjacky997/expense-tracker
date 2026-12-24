@@ -1941,6 +1941,33 @@ html[data-theme="dark"] {
     return n ? `${n} · ${TEMP_TAG}` : TEMP_TAG;
   }
 
+  // 舊版留下的示例交易（改動前就刪掉、沒有 is_sample 標記）用「日期＋店＋商品＋幣別＋金額」
+  // 對回示例清單：對得上就補上 is_sample，已刪除的順手把備註標成「預設模板」（冪等）。
+  async function autoTagDeletedSamples() {
+    const db = await openDB();
+    const all = await getAll(db, STORE);
+    const keys = new Set(SAMPLE_TX.map(s =>
+      `${s.date}|${s.store}|${s.product}|${s.cur}|${Math.round(s.amount * minorUnitOf(s.cur))}`));
+    const updates = [];
+    for (const t of all) {
+      const key = `${t.date}|${t.store_name}|${t.product_name}|${t.original_currency}|${t.original_amount_minor}`;
+      if (!keys.has(key)) continue;
+      let changed = false;
+      if (!t.is_sample) { t.is_sample = true; changed = true; }
+      if (t.deleted_at && !String(t.note || '').includes(TEMP_TAG)) {
+        t.note = withTempTag(t.note);
+        changed = true;
+      }
+      if (changed) { t.updated_at = nowISO(); updates.push(t); }
+    }
+    if (updates.length) {
+      for (const t of updates) await put(db, STORE, t);
+      toast(`已把 ${updates.length} 筆示例交易標為「${TEMP_TAG}」`);
+    }
+    db.close();
+    return updates.length;
+  }
+
   async function handleDelete(id) {
     if (!confirm('確定刪除這筆交易？')) return;
     const db = await openDB();
@@ -1960,28 +1987,30 @@ html[data-theme="dark"] {
     await refresh();
   }
 
+  // 示例交易清單（載入示例資料、以及把舊示例補標成「預設模板」時共用）
+  const SAMPLE_TX = [
+    { date: '2026-12-01', type: 'expense', category: '餐飲', subcategory: '買菜', channel: 'offline', platform: 'offline', store: '惠康', product: '牛奶', cur: 'HKD', amount: 28.00, note: '' },
+    { date: '2026-12-03', type: 'expense', category: '購物', subcategory: '數碼', channel: 'online', platform: 'taobao', store: 'XX旗艦店', product: '藍牙耳機', cur: 'CNY', amount: 199.00, note: '出差前買' },
+    { date: '2026-12-05', type: 'expense', category: '餐飲', subcategory: '三餐', channel: 'offline', platform: 'offline', store: '茶餐廳', product: '', cur: 'HKD', amount: 85.50, note: '午餐' },
+    { date: '2026-12-06', type: 'expense', category: '休閒娛樂', subcategory: '電影', channel: 'offline', platform: 'offline', store: '戲院', product: '電影票', cur: 'HKD', amount: 120.00, note: '' },
+    { date: '2026-12-08', type: 'expense', category: '其他', subcategory: '醫療', channel: 'offline', platform: 'offline', store: '大國藥妝', product: '維他命', cur: 'JPY', amount: 1500, note: '日本出差' },
+    { date: '2026-12-09', type: 'expense', category: '交通', subcategory: '打車', channel: 'offline', platform: 'offline', store: 'Uber', product: '', cur: 'HKD', amount: 85.00, note: '' },
+    { date: '2026-12-10', type: 'income', category: '薪資', subcategory: '月薪', channel: 'offline', platform: 'offline', store: '公司', product: '薪水', cur: 'HKD', amount: 30000, note: '12月' },
+    { date: '2026-12-12', type: 'expense', category: '居住', subcategory: '水電燃氣', channel: 'offline', platform: 'offline', store: '中電', product: '電費', cur: 'HKD', amount: 450.00, note: '' },
+    { date: '2026-12-14', type: 'expense', category: '休閒娛樂', subcategory: '訂閱服務', channel: 'online', platform: 'other_online', store: 'Netflix', product: '月費', cur: 'HKD', amount: 78.00, note: '' },
+    { date: '2026-12-15', type: 'expense', category: '購物', subcategory: '數碼', channel: 'online', platform: 'amazon', store: 'Amazon', product: '鍵盤', cur: 'USD', amount: 49.99, note: '' },
+    { date: '2026-12-18', type: 'expense', category: '餐飲', subcategory: '零食', channel: 'offline', platform: 'offline', store: '7-11', product: '', cur: 'HKD', amount: 25.00, note: '' },
+    { date: '2026-12-20', type: 'expense', category: '購物', subcategory: '數碼', channel: 'online', platform: 'jd', store: '京東自營', product: '充電線', cur: 'CNY', amount: 39.90, note: '' },
+    { date: '2026-11-20', type: 'expense', category: '購物', subcategory: '日用品', channel: 'offline', platform: 'offline', store: '日本藥妝', product: '面膜', cur: 'JPY', amount: 2000, note: '' },
+    { date: '2026-11-25', type: 'income', category: '薪資', subcategory: '月薪', channel: 'offline', platform: 'offline', store: '公司', product: '薪水', cur: 'HKD', amount: 30000, note: '11月' },
+    { date: '2026-10-12', type: 'expense', category: '其他', subcategory: '教育', channel: 'offline', platform: 'offline', store: '書店', product: '書', cur: 'HKD', amount: 150.00, note: '' },
+    { date: '2026-10-15', type: 'expense', category: '購物', subcategory: '數碼', channel: 'online', platform: 'shopee', store: 'Shopee 賣家', product: '手機殼', cur: 'TWD', amount: 350, note: '' },
+    ];
+
   async function loadSampleData() {
     const db = await openDB();
 
-    // 含分類的示例資料
-    const samples = [
-      { date: '2026-12-01', type: 'expense', category: '餐飲', subcategory: '買菜', channel: 'offline', platform: 'offline', store: '惠康', product: '牛奶', cur: 'HKD', amount: 28.00, note: '' },
-      { date: '2026-12-03', type: 'expense', category: '購物', subcategory: '數碼', channel: 'online', platform: 'taobao', store: 'XX旗艦店', product: '藍牙耳機', cur: 'CNY', amount: 199.00, note: '出差前買' },
-      { date: '2026-12-05', type: 'expense', category: '餐飲', subcategory: '三餐', channel: 'offline', platform: 'offline', store: '茶餐廳', product: '', cur: 'HKD', amount: 85.50, note: '午餐' },
-      { date: '2026-12-06', type: 'expense', category: '休閒娛樂', subcategory: '電影', channel: 'offline', platform: 'offline', store: '戲院', product: '電影票', cur: 'HKD', amount: 120.00, note: '' },
-      { date: '2026-12-08', type: 'expense', category: '其他', subcategory: '醫療', channel: 'offline', platform: 'offline', store: '大國藥妝', product: '維他命', cur: 'JPY', amount: 1500, note: '日本出差' },
-      { date: '2026-12-09', type: 'expense', category: '交通', subcategory: '打車', channel: 'offline', platform: 'offline', store: 'Uber', product: '', cur: 'HKD', amount: 85.00, note: '' },
-      { date: '2026-12-10', type: 'income', category: '薪資', subcategory: '月薪', channel: 'offline', platform: 'offline', store: '公司', product: '薪水', cur: 'HKD', amount: 30000, note: '12月' },
-      { date: '2026-12-12', type: 'expense', category: '居住', subcategory: '水電燃氣', channel: 'offline', platform: 'offline', store: '中電', product: '電費', cur: 'HKD', amount: 450.00, note: '' },
-      { date: '2026-12-14', type: 'expense', category: '休閒娛樂', subcategory: '訂閱服務', channel: 'online', platform: 'other_online', store: 'Netflix', product: '月費', cur: 'HKD', amount: 78.00, note: '' },
-      { date: '2026-12-15', type: 'expense', category: '購物', subcategory: '數碼', channel: 'online', platform: 'amazon', store: 'Amazon', product: '鍵盤', cur: 'USD', amount: 49.99, note: '' },
-      { date: '2026-12-18', type: 'expense', category: '餐飲', subcategory: '零食', channel: 'offline', platform: 'offline', store: '7-11', product: '', cur: 'HKD', amount: 25.00, note: '' },
-      { date: '2026-12-20', type: 'expense', category: '購物', subcategory: '數碼', channel: 'online', platform: 'jd', store: '京東自營', product: '充電線', cur: 'CNY', amount: 39.90, note: '' },
-      { date: '2026-11-20', type: 'expense', category: '購物', subcategory: '日用品', channel: 'offline', platform: 'offline', store: '日本藥妝', product: '面膜', cur: 'JPY', amount: 2000, note: '' },
-      { date: '2026-11-25', type: 'income', category: '薪資', subcategory: '月薪', channel: 'offline', platform: 'offline', store: '公司', product: '薪水', cur: 'HKD', amount: 30000, note: '11月' },
-      { date: '2026-10-12', type: 'expense', category: '其他', subcategory: '教育', channel: 'offline', platform: 'offline', store: '書店', product: '書', cur: 'HKD', amount: 150.00, note: '' },
-      { date: '2026-10-15', type: 'expense', category: '購物', subcategory: '數碼', channel: 'online', platform: 'shopee', store: 'Shopee 賣家', product: '手機殼', cur: 'TWD', amount: 350, note: '' },
-    ];
+    const samples = SAMPLE_TX;
 
     const existing = await getAll(db, STORE);
     const existingMap = new Map(existing.map(t => [
@@ -2151,6 +2180,7 @@ html[data-theme="dark"] {
     initCategoryOptions('expense');
     bindEvents();
     try {
+      await autoTagDeletedSamples();
       await refresh();
     } catch (e) {
       console.error(e);

@@ -19,7 +19,7 @@
 'use strict';
 
 /* ---------- 版本與快取名稱 ---------- */
-const VERSION = 'v19';  // v19：已刪除的示例資料標為「預設模板」
+const VERSION = 'v20';  // v20：已刪除的示例資料自動標為「預設模板」（免手動按鈕）
 const APP_CACHE = `app-shell-${VERSION}`;
 const CDN_CACHE = `cdn-${VERSION}`;
 const OFFLINE_FALLBACK = './index.html';

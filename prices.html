@@ -814,6 +814,33 @@ html[data-theme="dark"] {
     return n ? `${n} · ${TEMP_TAG}` : TEMP_TAG;
   }
 
+  // 舊版留下的示例物價（改動前就刪掉、沒有 is_sample 標記）用「日期＋商品＋規格＋店＋地區」
+  // 對回示例清單：對得上就補上 is_sample，已刪除的順手把備註標成「預設模板」（冪等）。
+  async function autoTagDeletedSamples() {
+    const db = await openDB();
+    const all = await getAll(db, 'price_observations');
+    const keys = new Set(SAMPLE_OBS.map(([date, productName, spec, , storeName, countryCode]) =>
+      `${date}|${productName}|${spec}|${storeName}|${countryCode}`));
+    const updates = [];
+    for (const o of all) {
+      const key = `${o.date}|${o.product_name}|${o.product_spec}|${o.store_name}|${o.country_code}`;
+      if (!keys.has(key)) continue;
+      let changed = false;
+      if (!o.is_sample) { o.is_sample = true; changed = true; }
+      if (o.deleted_at && !String(o.note || '').includes(TEMP_TAG)) {
+        o.note = withTempTag(o.note);
+        changed = true;
+      }
+      if (changed) { o.updated_at = nowISO(); updates.push(o); }
+    }
+    if (updates.length) {
+      for (const o of updates) await put(db, 'price_observations', o);
+      toast(`已把 ${updates.length} 筆示例物價標為「${TEMP_TAG}」`);
+    }
+    db.close();
+    return updates.length;
+  }
+
   async function handleDelete(id) {
     if (!confirm('確定刪除這筆物價紀錄？')) return;
     const db = await openDB();
@@ -834,11 +861,8 @@ html[data-theme="dark"] {
   }
 
   // ---------- 示例資料 ----------
-  async function loadSampleData() {
-    const db = await openDB();
-
-    // [date, product, spec, unit, store, country, currency, priceMajor]
-    const samples = [
+  // 示例物價清單（載入示例資料、以及把舊示例補標成「預設模板」時共用）
+  const SAMPLE_OBS = [
       ['2024-03-01', '牛奶', '1L', '盒', '惠康', 'HK', 'HKD', 25.00],
       ['2026-03-01', '牛奶', '1L', '盒', '惠康', 'HK', 'HKD', 28.00],
       ['2026-03-01', '牛奶', '1L', '盒', '百佳', 'HK', 'HKD', 26.00],
@@ -849,6 +873,11 @@ html[data-theme="dark"] {
       ['2026-06-01', '口罩', '50片', '盒', '大國藥妝', 'JP', 'JPY', 680],
       ['2026-06-01', '口罩', '50片', '盒', '盒馬', 'CN', 'CNY', 29.90],
     ];
+
+  async function loadSampleData() {
+    const db = await openDB();
+
+    const samples = SAMPLE_OBS;
 
     const existing = await getAll(db, 'price_observations');
     const existingKeys = new Set(existing.map(o =>
@@ -1090,6 +1119,7 @@ html[data-theme="dark"] {
     initSelects();
     bindEvents();
     try {
+      await autoTagDeletedSamples();
       await refresh();
     } catch (e) {
       console.error(e);
