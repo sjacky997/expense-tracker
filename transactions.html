@@ -80,9 +80,12 @@ select:disabled, input:disabled {
 textarea { height: auto; padding: 8px 10px; resize: vertical; }
 select:focus, input:focus, textarea:focus { outline: 2px solid var(--primary-soft); border-color: var(--primary); }
 .btn {
+  display: inline-flex; align-items: center; justify-content: center;
   height: 34px; padding: 0 12px; border: 1px solid var(--border);
   border-radius: 8px; background: var(--surface); cursor: pointer;
-  font-size: 13px; font-weight: 500; color: var(--text); font-family: inherit;
+  font-size: 13px; font-weight: 500; line-height: 1; white-space: nowrap;
+  color: var(--text); font-family: inherit;
+  text-decoration: none;
 }
 .btn:hover { border-color: var(--primary); color: var(--primary); }
 .btn-primary { background: var(--primary); color: #fff; border-color: var(--primary); }

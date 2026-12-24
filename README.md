@@ -178,7 +178,7 @@ Dashboard 在分期卡下方多一張「低分支出」卡（沒有 1–2 星的
 ## Service Worker（離線與更新提示）
 
 - 註冊寫在 `assets/js/theme.js` 尾段，五個頁面都會載入，因此都會註冊；`file://` 開檔不註冊
-- 快取版本 `service-worker.js` 的 `VERSION`（現為 `v14`），`activate` 時清掉非當前版本
+- 快取版本 `service-worker.js` 的 `VERSION`（現為 `v15`），`activate` 時清掉非當前版本
 - **更新流程**：新版安裝完成但未接管時，畫面底部跳「記帳本有新版本，重新載入即會更新」，
   按「重新載入」才 `postMessage('SKIP_WAITING')` + reload；按「稍後」就先留在舊版。
   SW 的 `install` 不再自動 `skipWaiting()`，所以不會靜默換版、也不會新舊檔混用

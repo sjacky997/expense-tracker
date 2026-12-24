@@ -94,9 +94,12 @@ input[type="number"] { text-align: right; font-variant-numeric: tabular-nums; }
 input:disabled, select:disabled { background: var(--hover); color: var(--muted); cursor: not-allowed; }
 
 .btn {
+  display: inline-flex; align-items: center; justify-content: center;
   height: 34px; padding: 0 12px; border: 1px solid var(--border);
   border-radius: 8px; background: var(--surface); cursor: pointer;
-  font-size: 13px; font-weight: 500; color: var(--text); font-family: inherit;
+  font-size: 13px; font-weight: 500; line-height: 1; white-space: nowrap;
+  color: var(--text); font-family: inherit;
+  text-decoration: none;
 }
 .btn:hover { border-color: var(--primary); color: var(--primary); }
 .btn-primary { background: var(--primary); color: #fff; border-color: var(--primary); }
@@ -113,7 +116,7 @@ input:disabled, select:disabled { background: var(--hover); color: var(--muted);
 .field { display: flex; flex-direction: column; gap: 6px; }
 .field label { font-size: 12px; color: var(--muted); font-weight: 500; }
 .form-actions {
-  display: flex; gap: 8px; justify-content: flex-end;
+  display: flex; gap: 8px; align-items: center; justify-content: flex-end;
   margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--border);
 }
 .form-actions.plain {
@@ -324,7 +327,7 @@ html[data-theme="dark"] {
       <button class="btn btn-primary" id="exportJsonBtn">匯出完整 JSON</button>
       <button class="btn" id="exportCsvBtn">匯出交易 CSV</button>
       <button class="btn" id="exportPlanCsvBtn">匯出分期計劃 CSV</button>
-      <label class="btn" for="importFile" style="display:inline-flex;align-items:center;">匯入 JSON</label>
+      <label class="btn" for="importFile">匯入 JSON</label>
       <input type="file" id="importFile" accept="application/json,.json" hidden>
       <button class="btn btn-danger" id="clearAllBtn" style="margin-left:auto;">清空所有資料</button>
     </div>

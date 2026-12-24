@@ -19,7 +19,7 @@
 'use strict';
 
 /* ---------- 版本與快取名稱 ---------- */
-const VERSION = 'v14';  // v14：匯出範圍篩選（來源／月份／已刪除）
+const VERSION = 'v15';  // v15：修正 label.btn 文字垂直置中（跨五頁按鈕樣式一致）
 const APP_CACHE = `app-shell-${VERSION}`;
 const CDN_CACHE = `cdn-${VERSION}`;
 const OFFLINE_FALLBACK = './index.html';
