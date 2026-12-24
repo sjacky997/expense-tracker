@@ -54,8 +54,13 @@
 `transactions-YYYYMMDD-HHmm.csv`，UTF-8 with BOM，欄位順序：
 
 ```text
-date,type,category,subcategory,channel,platform,store_name,product_name,
-original_currency,original_amount_minor,exchange_rate,base_currency,base_amount_minor,note,deleted_at
+status,date,type,category,subcategory,channel,platform,store_name,product_name,
+original_currency,original_amount_minor,exchange_rate,exchange_rate_source,
+base_currency,base_amount_minor,note,plan_title,plan_id,period_no,
+rating,rating_note,rated_at,source,external_id,import_batch_id,deleted_at
 ```
+
+`status` 為 `有效` 或 `已刪除`（= `deleted_at` 有值），放第一欄方便在 Excel 直接篩出畫面上看到的清單。
+預設匯出含已刪除資料（完整備份），所以列數會多於畫面；要一致請把「已刪除資料」改「不包含」。
 
 CSV 只是給人看的快照，**不保證能還原關聯**（例如 `product_id`）。要備份請用 JSON。

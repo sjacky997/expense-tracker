@@ -806,6 +806,12 @@ html[data-theme="dark"] {
     };
   }
 
+  // 統一口徑：有已刪除資料時才補「 · x 有效 · y 已刪除」
+  function countBreakdown(alive, deleted) {
+    if (!deleted) return '';
+    return ` · ${alive} 有效 · ${deleted} 已刪除`;
+  }
+
   function isFiltered(f) {
     return !!(f && (f.source || f.month)) || (!!f && f.includeDeleted === false);
   }
@@ -838,7 +844,8 @@ html[data-theme="dark"] {
     if (!el) return;
     const f = readExportFilters();
     if (!isFiltered(f)) {
-      el.textContent = '目前是「全量匯出」：所有來源、所有月份、含已刪除資料（完整備份用）。';
+      el.textContent = '目前是「全量匯出」：所有來源、所有月份、含已刪除資料（完整備份用）。'
+        + '所以匯出的筆數會比畫面上多——要跟畫面一致，把「已刪除資料」改成「不包含」。';
       return;
     }
     const bits = [];
@@ -940,13 +947,16 @@ html[data-theme="dark"] {
       renderInfo();
 
       const d = payload.data || {};
-      const txCount = (d.transactions || []).filter(t => !t.deleted_at).length;
+      const txRows = d.transactions || [];
+      const txDeleted = txRows.filter(t => t.deleted_at).length;
+      const txAlive = txRows.length - txDeleted;
       const planCount = (d.installment_plans || []).length;
       const scope = isFiltered(filters) ? ' · 已套用匯出篩選' : '';
+      const txText = `${txRows.length} 筆交易${countBreakdown(txAlive, txDeleted)}`;
       if (planExportError) {
-        toast(`已匯出 ${name}（${txCount} 筆交易）${scope}，但分期計劃讀取失敗：${planExportError}`, true);
+        toast(`已匯出 ${name}（${txText}）${scope}，但分期計劃讀取失敗：${planExportError}`, true);
       } else {
-        toast(`已匯出 ${name}（${txCount} 筆交易 · ${planCount} 個分期計劃）${scope}`);
+        toast(`已匯出 ${name}（${txText}${planCount ? ` · ${planCount} 個分期計劃` : ''}）${scope}`);
       }
     } catch (err) {
       console.error(err);
@@ -976,19 +986,25 @@ html[data-theme="dark"] {
         return [p.card_name, p.title].filter(Boolean).join(' · ');
       };
 
+      // status 放第一欄：Excel 一打開就分得出「有效 / 已刪除」，不用拉到最右邊看 deleted_at
       const headers = [
-        'date', 'type', 'category', 'subcategory', 'channel', 'platform',
+        'status', 'date', 'type', 'category', 'subcategory', 'channel', 'platform',
         'store_name', 'product_name', 'original_currency', 'original_amount_minor',
         'exchange_rate', 'exchange_rate_source', 'base_currency', 'base_amount_minor', 'note',
         'plan_title', 'plan_id', 'period_no',
         'rating', 'rating_note', 'rated_at', 'source', 'external_id',
         'import_batch_id', 'deleted_at',
       ];
+      const cellOf = (r, h) => {
+        if (h === 'status') return r.deleted_at ? '已刪除' : '有效';
+        if (h === 'plan_title') return planTitleOf(r);
+        return r[h];
+      };
       const lines = [headers.join(',')];
       rows
         .slice()
         .sort((a, b) => String(a.date).localeCompare(String(b.date)))
-        .forEach(r => lines.push(headers.map(h => csvCell(h === 'plan_title' ? planTitleOf(r) : r[h])).join(',')));
+        .forEach(r => lines.push(headers.map(h => csvCell(cellOf(r, h))).join(',')));
       // BOM 讓 Excel 正確辨識 UTF-8 中文
       const scope = isFiltered(filters) ? '（已篩選）' : '';
       download(
@@ -996,7 +1012,9 @@ html[data-theme="dark"] {
         '\ufeff' + lines.join('\r\n'),
         'text/csv;charset=utf-8'
       );
-      toast(`已匯出 ${rows.length} 筆交易${scope}`);
+      const csvDeleted = rows.filter(r => r.deleted_at).length;
+      const csvAlive = rows.length - csvDeleted;
+      toast(`已匯出 ${rows.length} 筆交易${countBreakdown(csvAlive, csvDeleted)}${scope}`);
     } catch (err) {
       console.error(err);
       toast('匯出 CSV 失敗：' + err.message, true);

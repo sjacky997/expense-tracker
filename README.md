@@ -178,7 +178,7 @@ Dashboard 在分期卡下方多一張「低分支出」卡（沒有 1–2 星的
 ## Service Worker（離線與更新提示）
 
 - 註冊寫在 `assets/js/theme.js` 尾段，五個頁面都會載入，因此都會註冊；`file://` 開檔不註冊
-- 快取版本 `service-worker.js` 的 `VERSION`（現為 `v17`），`activate` 時清掉非當前版本
+- 快取版本 `service-worker.js` 的 `VERSION`（現為 `v18`），`activate` 時清掉非當前版本
 - **更新流程**：新版安裝完成但未接管時，畫面底部跳「記帳本有新版本，重新載入即會更新」，
   按「重新載入」才 `postMessage('SKIP_WAITING')` + reload；按「稍後」就先留在舊版。
   SW 的 `install` 不再自動 `skipWaiting()`，所以不會靜默換版、也不會新舊檔混用
@@ -341,6 +341,10 @@ expense-tracker/
 - **匯出月份**：全部／各月份（由 `month_key` 自動列出，新到舊）
 - **已刪除資料**：預設「包含（完整備份）」；選「不包含」才會把軟刪除的資料濾掉
 
+> 預設值意味著：**匯出的筆數一定比畫面上多**，因為畫面上看不到軟刪除的列。
+> 兩份匯出的完成提示現在都寫成「11 筆交易（1 有效 · 10 已刪除）」，JSON 與 CSV 用同一句式，
+> 交易 CSV 第一欄也加上 `status`（有效／已刪除），一眼就能對回畫面。
+
 規則：
 
 - 預設三項都是「全部 + 包含」＝**全量匯出**，行為與舊版完全一樣，`filters` 鍵不會出現
@@ -358,12 +362,15 @@ expense-tracker/
 `transactions-YYYYMMDD-HHMM.csv`，UTF-8 帶 BOM，按日期排序，欄位順序：
 
 ```
-date, type, category, subcategory, channel, platform, store_name, product_name,
+status, date, type, category, subcategory, channel, platform, store_name, product_name,
 original_currency, original_amount_minor, exchange_rate, exchange_rate_source,
 base_currency, base_amount_minor, note,
 plan_title, plan_id, period_no,
 rating, rating_note, rated_at, source, external_id, import_batch_id, deleted_at
 ```
+
+`status` 只有兩個值：`有效` / `已刪除`（後者代表 `deleted_at` 有值）。放第一欄是為了在 Excel
+直接篩 `有效` 就等於畫面上看到的清單；`deleted_at` 仍保留在最後一欄，欄位契約不變。
 
 金額欄是整數最小單位（分／日元圓），Excel 要顯示成元請自行除 100（JPY／KRW 不用除）。
 
