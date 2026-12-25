@@ -1,0 +1,40 @@
+# 依賴與工具鏈
+node_modules/
+package-lock.json
+pnpm-lock.yaml
+
+# 壓縮檔與備份（程式碼用 repo 管理，壓縮檔與真實紀錄不進 repo）
+*.zip
+portfolio-backup-*.json
+*.backup.json
+backup/
+exports/
+
+# 匯出的個人資料（CSV 匯出日後啟用時一併排除；samples/ 範例 CSV 仍保留）
+*.export.csv
+
+# 日誌與暫存
+*.log
+npm-debug.log*
+tmp/
+.cache/
+
+# 系統檔案
+.DS_Store
+._*
+.Spotlight-V100
+.Trashes
+Thumbs.db
+desktop.ini
+
+# 編輯器 / IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# 本地環境檔
+.env
+.env.*
+!.env.example

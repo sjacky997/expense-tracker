@@ -1,0 +1,3 @@
+account_id,broker_name,account_type,currency,note
+acc-001,Example Broker A,Brokerage,HKD,範例帳戶
+acc-002,Example Bank B,Fixed Deposit,HKD,範例定存帳戶

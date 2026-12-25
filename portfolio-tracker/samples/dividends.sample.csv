@@ -1,0 +1,2 @@
+dividend_id,account_id,product_id,ex_date,pay_date,dividend_per_share,total_amount,tax,frequency,currency,next_pay_date,note
+div-001,acc-001,prd-001,2022-05-15,2022-05-30,4.00,400.00,0,annual,HKD,2023-05-30,範例股息

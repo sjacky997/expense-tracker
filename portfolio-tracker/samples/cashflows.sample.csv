@@ -1,0 +1,3 @@
+cashflow_id,account_id,product_id,flow_type,start_date,maturity_date,principal,rate,coupon,frequency,tax,currency,note
+cf-001,acc-002,prd-004,interest,2022-01-01,2022-12-31,100000.00,3.00,3000.00,annual,0,HKD,範例定存利息
+cf-002,acc-001,prd-003,coupon,2022-01-01,2026-01-01,50000.00,2.50,1250.00,annual,0,HKD,範例債券票息

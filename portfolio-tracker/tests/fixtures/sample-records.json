@@ -1,0 +1,15 @@
+{
+  "accounts": [
+    { "id": "acc-001", "broker_name": "Example Broker A", "account_type": "Brokerage", "currency": "HKD", "note": "範例帳戶" }
+  ],
+  "products": [
+    { "id": "prd-001", "product_type": "stock", "code": "0700", "name": "Tencent Holdings", "sector": "Technology", "market": "HK", "currency": "HKD", "note": "範例股票" }
+  ],
+  "transactions": [
+    { "id": "txn-001", "account_id": "acc-001", "product_id": "prd-001", "type": "buy", "trade_date": "2022-01-15", "price_minor": 38000, "quantity": 100, "fee_minor": 1500, "tax_minor": 0, "currency": "HKD", "note": "範例買入" }
+  ],
+  "dividends": [
+    { "id": "div-001", "account_id": "acc-001", "product_id": "prd-001", "ex_date": "2022-05-15", "pay_date": "2022-05-30", "dividend_per_share_minor": 400, "total_amount_minor": 40000, "tax_minor": 0, "frequency": "annual", "currency": "HKD", "next_pay_date": "2023-05-30", "note": "範例股息" }
+  ],
+  "cashflows": []
+}

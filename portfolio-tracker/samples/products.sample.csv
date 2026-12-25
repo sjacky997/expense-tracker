@@ -1,0 +1,5 @@
+product_id,product_type,code,name,sector,market,currency,note
+prd-001,stock,0700,Tencent Holdings,Technology,HK,HKD,範例股票
+prd-002,etf,SPDR,SPDR S&P 500 ETF,Index Fund,US,USD,範例 ETF
+prd-003,bond,HK-2026,Example Government Bond,Government,HK,HKD,範例債券
+prd-004,fixed_deposit,FD-HKD-12M,HKD 12M Fixed Deposit,Cash,HK,HKD,範例定存
